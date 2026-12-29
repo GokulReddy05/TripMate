@@ -3,7 +3,7 @@ import { createAuthClient, tokenClient } from '../lib/supabase.js'
 import { HttpError } from '../middleware/errors.js'
 
 // An outage must not look like a bad login, or it would log everyone out
-function throwIfUnavailable(error) {
+export function throwIfUnavailable(error) {
   const { status } = error
 
   if (!error.__isAuthError || !status || status === 429 || status >= 500) {
