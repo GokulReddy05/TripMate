@@ -66,36 +66,34 @@ function toItinerary({ id, placeName, country, days, createdAt }) {
   return { id, destination: { name: placeName, country }, days, createdAt }
 }
 
-async function saveItinerary(userId, request, days, model) {
+// Keeps an AI answer, as part of the caller's transaction
+export async function saveItinerary(tx, userId, request, days, model) {
   const dates = days.map((day) => day.date).sort()
-
-  return prisma.$transaction(async (tx) => {
-    const itinerary = await tx.aiItinerary.create({
-      data: {
-        userId,
-        placeName: request.destination.name,
-        country: request.destination.country,
-        travelType: request.travelType,
-        wishes: request.wishes,
-        startDate: new Date(`${dates[0]}T00:00:00Z`),
-        endDate: new Date(`${dates.at(-1)}T00:00:00Z`),
-        days,
-        model,
-      },
-    })
-    const old = await tx.aiItinerary.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: MAX_SAVED_ITINERARIES,
-      select: { id: true },
-    })
-
-    await tx.aiItinerary.deleteMany({
-      where: { id: { in: old.map(({ id }) => id) }, activities: { none: {} } },
-    })
-
-    return toItinerary(itinerary)
+  const itinerary = await tx.aiItinerary.create({
+    data: {
+      userId,
+      placeName: request.destination.name,
+      country: request.destination.country,
+      travelType: request.travelType,
+      wishes: request.wishes,
+      startDate: new Date(`${dates[0]}T00:00:00Z`),
+      endDate: new Date(`${dates.at(-1)}T00:00:00Z`),
+      days,
+      model,
+    },
   })
+  const old = await tx.aiItinerary.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    skip: MAX_SAVED_ITINERARIES,
+    select: { id: true },
+  })
+
+  await tx.aiItinerary.deleteMany({
+    where: { id: { in: old.map(({ id }) => id) }, activities: { none: {} } },
+  })
+
+  return toItinerary(itinerary)
 }
 
 // Newest first
@@ -114,7 +112,7 @@ export async function listItineraries(userId) {
 export async function suggestItinerary(userId, request) {
   const { data: answer, model } = await askForData({
     instructions,
-    input: request,
+    messages: [{ role: 'user', text: JSON.stringify(request) }],
     schema: answerSchema,
   })
   const answerDays = Array.isArray(answer?.days) ? answer.days : []
@@ -155,5 +153,7 @@ export async function suggestItinerary(userId, request) {
     )
   }
 
-  return saveItinerary(userId, request, days, model)
+  return prisma.$transaction((tx) =>
+    saveItinerary(tx, userId, request, days, model)
+  )
 }
