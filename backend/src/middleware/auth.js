@@ -1,10 +1,9 @@
 import {
   clearLoginCookies,
   readLoginCookies,
-  setAccessCookie,
+  setLoginCookies,
 } from '../lib/cookies.js'
-import { readAccessToken } from '../lib/tokens.js'
-import { renewAccess } from '../services/sessionService.js'
+import { getUserFromToken, renewSession } from '../services/tokenService.js'
 import { HttpError } from './errors.js'
 
 // Lets the request through only for a logged-in user, available as req.user.
@@ -14,22 +13,22 @@ export async function requireLogin(req, res, next) {
   res.set('Cache-Control', 'no-store')
 
   const { accessToken, refreshToken } = readLoginCookies(req)
-  let userId = await readAccessToken(accessToken)
+  let user = await getUserFromToken(accessToken)
 
-  if (!userId) {
-    const renewed = await renewAccess(refreshToken)
+  if (!user) {
+    const session = await renewSession(refreshToken)
 
-    if (renewed) {
-      userId = renewed.userId
-      setAccessCookie(res, renewed.access)
+    if (session) {
+      user = await getUserFromToken(session.access_token)
+      setLoginCookies(res, session)
     }
   }
 
-  if (!userId) {
+  if (!user) {
     clearLoginCookies(res)
     throw new HttpError(401, 'login_required', 'Please log in to continue.')
   }
 
-  req.user = { id: userId }
+  req.user = user
   next()
 }
