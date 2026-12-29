@@ -9,8 +9,10 @@ export const profileUpdateSchema = z
     about: z.string().trim().max(200),
     travelType: travelTypeSchema,
     timeFormat: z.enum(['12h', '24h']),
-    // Ids of saved destinations
-    favorites: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(200),
   })
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Nothing to change.')
+
+export const savedPlaceParamsSchema = z.object({
+  placeId: z.string().regex(/^[a-z0-9-]{1,40}$/, 'This place is not valid.'),
+})
