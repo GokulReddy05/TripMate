@@ -1,8 +1,11 @@
+import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
 import { env } from './config/env.js'
 import { prisma } from './lib/prisma.js'
+import { checkOrigin } from './middleware/checkOrigin.js'
 import { handleErrors, notFound } from './middleware/errors.js'
+import { apiLimiter } from './middleware/rateLimits.js'
 import { requestLog } from './middleware/requestLog.js'
 import { apiRoutes } from './routes/index.js'
 
@@ -15,7 +18,9 @@ if (env.NODE_ENV !== 'test') {
   app.use(requestLog)
 }
 
+app.use('/api', apiLimiter, checkOrigin)
 app.use(express.json({ limit: '500kb' }))
+app.use(cookieParser())
 
 app.use('/api', apiRoutes)
 
