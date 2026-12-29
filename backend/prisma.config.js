@@ -10,7 +10,23 @@ if (existsSync(envFile)) {
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  experimental: { externalTables: true },
+  migrations: {
+    path: 'prisma/migrations',
+    // New migrations are tried out in an empty temporary database, which
+    // needs a stand-in for the Supabase table our migrations use
+    initShadowDb: `
+      CREATE SCHEMA auth;
+      CREATE TABLE auth.users (
+        id uuid PRIMARY KEY,
+        email text,
+        encrypted_password text,
+        email_confirmed_at timestamptz,
+        last_sign_in_at timestamptz,
+        raw_user_meta_data jsonb
+      );
+    `,
+  },
   // Migrations need the session connection, not the pooled one the app uses.
   // Generating the client needs no database, so the link may be missing.
   datasource: { url: process.env.DIRECT_URL ?? '' },
