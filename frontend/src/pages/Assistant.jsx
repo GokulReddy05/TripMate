@@ -7,6 +7,7 @@ import {
   sendMessage,
 } from '../api/ai'
 import ChatMessage from '../components/assistant/ChatMessage'
+import Robot from '../components/assistant/Robot'
 import TripChange from '../components/assistant/TripChange'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import Footer from '../components/common/Footer'
@@ -145,7 +146,12 @@ const Assistant = () => {
           description="Ask about packing, food or places, or ask for a change to your itinerary."
         />
 
-        <section className="mt-6 rounded-3xl bg-white px-4 py-5 shadow-sm sm:px-6">
+        {/* The robot sits on the top edge of the card */}
+        <div className="mr-6 mt-2 flex justify-end sm:-mt-14 sm:mr-10">
+          <Robot isThinking={Boolean(pending)} />
+        </div>
+
+        <section className="rounded-3xl bg-white px-4 py-5 shadow-sm sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
               <Sparkles size={20} className="text-indigo-600" />
