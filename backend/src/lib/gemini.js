@@ -38,16 +38,19 @@ async function callModel(model, request) {
   }
 }
 
-// The only place that calls Gemini. Returns the text of the answer.
+// The only place that calls Gemini. Returns the answer's text and which model
+// wrote it.
 async function getAnswer(request) {
   if (!isAiReady) {
     throw new HttpError(503, 'ai_not_ready', "AI isn't set up yet.")
   }
 
   let result
+  let usedModel
 
   // The second model is only for when the first is full, used up or too slow
   for (const model of [env.GEMINI_MODEL, env.GEMINI_BACKUP_MODEL]) {
+    usedModel = model
     result = await callModel(model, request)
 
     if (result.status !== 429 && result.status < 500) break
@@ -70,19 +73,21 @@ async function getAnswer(request) {
     throw aiFailed()
   }
 
-  return (answer.steps ?? [])
+  const text = (answer.steps ?? [])
     .filter((step) => step.type === 'model_output')
     .flatMap((step) => step.content ?? [])
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
     .join('')
     .trim()
+
+  return { text, model: usedModel }
 }
 
-// Returns an object in the shape of `schema` (JSON Schema). Check it before
-// using it: AI answers can be wrong.
+// Returns the model and `data`, an object in the shape of `schema` (JSON
+// Schema). Check it before using it: AI answers can be wrong.
 export async function askGemini({ instructions, input, schema }) {
-  const text = await getAnswer({
+  const { text, model } = await getAnswer({
     system_instruction: instructions,
     input: JSON.stringify(input),
     response_format: { type: 'text', mime_type: 'application/json', schema },
@@ -90,7 +95,7 @@ export async function askGemini({ instructions, input, schema }) {
   })
 
   try {
-    return JSON.parse(text)
+    return { data: JSON.parse(text), model }
   } catch {
     console.error('Gemini did not answer with JSON')
     throw aiFailed()
@@ -99,7 +104,7 @@ export async function askGemini({ instructions, input, schema }) {
 
 // Continues a chat: messages are [{ role: 'user' | 'assistant', text }]
 export async function chatWithGemini({ instructions, messages }) {
-  const text = await getAnswer({
+  const { text } = await getAnswer({
     system_instruction: instructions,
     input: messages.map((message) => ({
       type: message.role === 'user' ? 'user_input' : 'model_output',
