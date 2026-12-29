@@ -9,4 +9,8 @@ const adapter = new PrismaPg({
   connectionTimeoutMillis: 10_000,
 })
 
-export const prisma = new PrismaClient({ adapter })
+export const prisma = new PrismaClient({
+  adapter,
+  // Never loaded unless a query asks for it
+  omit: { user: { password: true } },
+})
