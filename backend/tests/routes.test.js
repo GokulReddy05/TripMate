@@ -56,7 +56,8 @@ test('private routes accept a logged-in user', async () => {
     const res = await api.request(method, path, { body, cookie })
 
     // Change this as each service is built
-    assert.equal(res.status, 501, `${method} ${path}`)
+    const expected = path === '/api/auth/me' ? 200 : 501
+    assert.equal(res.status, expected, `${method} ${path}`)
     assert.equal(res.headers.get('cache-control'), 'no-store')
   }
 })

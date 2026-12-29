@@ -57,12 +57,14 @@ export async function createTestUser() {
     email,
     password,
     email_confirm: true,
+    user_metadata: { name: 'Test Traveller' },
   })
   if (created.error) throw created.error
 
   const { id } = created.data.user
 
   async function remove() {
+    await prisma.profile.deleteMany({ where: { id } })
     const { error } = await admin.auth.admin.deleteUser(id)
     if (error) throw error
   }
