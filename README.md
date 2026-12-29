@@ -4,13 +4,14 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** trips, itineraries, accounts and login are working. The AI features are next. See the [roadmap](#roadmap).
+> **Status:** trips, itineraries, accounts and login are working, and AI can plan your days. The AI assistant is next. See the [roadmap](#roadmap).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
 ## Features
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
+- **AI itinerary:** Google Gemini fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and nothing is saved until you say so.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -36,7 +37,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
-| AI (planned) | Gemini API |
+| AI | Gemini API with structured output, checked with Zod |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
 ## Getting started
@@ -70,6 +71,8 @@ http://localhost:5173/api/auth/google/callback
 ```
 
 Then put its ID and secret in `backend/.env`.
+
+**AI itineraries (optional).** Create a free key in [Google AI Studio](https://aistudio.google.com/apikey) and put it in `backend/.env` as `GEMINI_API_KEY`. The AI buttons stay hidden without it. On the free tier, Google may use what is sent to improve its products, so TripMate never sends activity notes or documents.
 
 **3. Start the frontend** in a second terminal
 
@@ -207,7 +210,8 @@ erDiagram
 - [x] Explore, profile and settings
 - [x] Backend API, database and secure login
 - [x] Trips saved to your account
-- [ ] AI-generated itineraries and travel assistant
+- [x] AI-generated itineraries
+- [ ] AI travel assistant
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
 - [ ] Memories page with photos pinned on a map
