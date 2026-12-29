@@ -12,15 +12,9 @@ import {
   formatDate,
   formatDayDate,
   getToday,
+  sortByTime,
 } from '../utils/tripDates'
 import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
-
-// Activities without a time go last
-function sortByTime(activities) {
-  return [...activities].sort((a, b) =>
-    (a.time || '99:99').localeCompare(b.time || '99:99')
-  )
-}
 
 const Itinerary = () => {
   const [searchParams, setSearchParams] = useSearchParams()

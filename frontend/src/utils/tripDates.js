@@ -37,6 +37,27 @@ export function fitDaysToTrip(days, startDate, tripDays) {
   }))
 }
 
+// The itinerary with every day of the trip in it, adding empty ones at the end
+export function addMissingDays(days, startDate, tripDays) {
+  return Array.from(
+    { length: tripDays },
+    (_, index) =>
+      days[index] ?? {
+        id: crypto.randomUUID(),
+        day: index + 1,
+        date: addDays(startDate, index),
+        activities: [],
+      }
+  )
+}
+
+// Activities without a time go last
+export function sortByTime(activities) {
+  return [...activities].sort((a, b) =>
+    (a.time || '99:99').localeCompare(b.time || '99:99')
+  )
+}
+
 // Today's date where the user is, as 'YYYY-MM-DD'
 export function getToday() {
   const now = new Date()
