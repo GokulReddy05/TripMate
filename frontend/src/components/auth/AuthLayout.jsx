@@ -1,9 +1,7 @@
-import { CalendarDays, Heart, ListChecks } from 'lucide-react'
-import { Navigate } from 'react-router-dom'
+import { CalendarDays, Heart, ListChecks, Luggage } from 'lucide-react'
+import { Link, Navigate } from 'react-router-dom'
 import tripPreview from '../../assets/images/trip-preview.png'
 import { useAuth } from '../../context/useAuth'
-import Footer from '../common/Footer'
-import Navbar from '../common/Navbar'
 import PageHeader from '../common/PageHeader'
 
 const highlights = [
@@ -20,11 +18,9 @@ const AuthLayout = ({ title, accent, description, children }) => {
   if (user) return <Navigate to="/" replace />
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Navbar />
-
-      <main className="mx-4 my-8 sm:mx-6 lg:mx-10">
-        <div className="mx-auto grid max-w-5xl overflow-hidden rounded-3xl bg-white shadow-sm lg:grid-cols-2">
+    <div className="flex min-h-screen items-center bg-slate-50">
+      <main className="w-full px-4 py-8 sm:px-6 lg:px-10">
+        <div className="mx-auto grid max-w-xl overflow-hidden rounded-3xl bg-white shadow-sm lg:max-w-5xl lg:grid-cols-2">
           <section className="relative hidden lg:block">
             <img
               src={tripPreview}
@@ -60,6 +56,16 @@ const AuthLayout = ({ title, accent, description, children }) => {
             aria-busy={isLoading}
             className="min-w-0 px-6 py-8 sm:px-10 lg:py-12"
           >
+            <Link
+              to="/"
+              className="mb-8 inline-flex items-center gap-2 text-xl font-bold text-slate-900"
+            >
+              <Luggage size={30} className="text-indigo-600" />
+              <span>
+                Trip<span className="text-indigo-600">Mate</span>
+              </span>
+            </Link>
+
             <PageHeader
               title={title}
               accent={accent}
@@ -70,8 +76,6 @@ const AuthLayout = ({ title, accent, description, children }) => {
           </section>
         </div>
       </main>
-
-      <Footer />
     </div>
   )
 }
