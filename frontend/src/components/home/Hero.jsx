@@ -19,7 +19,7 @@ import {
   getTripStatus,
 } from '../../utils/tripInfo'
 
-const Hero = ({ trip }) => {
+const Hero = ({ trip, isLoading }) => {
   const countdown = trip && getCountdown(trip)
   const stats = getTripStats(trip?.days ?? [])
 
@@ -303,7 +303,7 @@ const Hero = ({ trip }) => {
           ) : (
             <div className="mt-4 text-center">
               <h3 className="caveat text-3xl font-semibold text-slate-800">
-                Where to next?
+                {isLoading ? 'Finding your next trip...' : 'Where to next?'}
               </h3>
 
               <p className="mt-1 text-sm text-slate-500">

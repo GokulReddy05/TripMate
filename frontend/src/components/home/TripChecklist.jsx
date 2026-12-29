@@ -1,32 +1,33 @@
 import { useState } from 'react'
 import { ListChecks, Plus, X } from 'lucide-react'
-import { useChecklist } from '../../utils/checklists'
+import { useData } from '../../context/useData'
 
 const TripChecklist = ({ trip }) => {
-  const { items, saveItems } = useChecklist(trip.id)
+  const { saveChecklist } = useData()
+  const items = trip.checklist
   const [newItem, setNewItem] = useState('')
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [error, setError] = useState('')
 
-  const doneCount = items.filter((item) => item.done).length
+  const doneCount = items.filter((item) => item.isDone).length
   const progress = items.length
     ? Math.round((doneCount / items.length) * 100)
     : 0
 
-  function update(newItems) {
+  // Shown straight away, and undone if it can't be saved
+  async function update(newItems) {
+    setError('')
+
     try {
-      saveItems(newItems)
-      setSaveFailed(false)
-      return true
-    } catch {
-      setSaveFailed(true)
-      return false
+      await saveChecklist(trip, newItems)
+    } catch (error) {
+      setError(`Your checklist was not saved. ${error.message}`)
     }
   }
 
   function handleToggle(id) {
     update(
       items.map((item) =>
-        item.id === id ? { ...item, done: !item.done } : item
+        item.id === id ? { ...item, isDone: !item.isDone } : item
       )
     )
   }
@@ -36,12 +37,10 @@ const TripChecklist = ({ trip }) => {
 
     const label = newItem.trim()
 
-    if (
-      label &&
-      update([...items, { id: crypto.randomUUID(), label, done: false }])
-    ) {
-      setNewItem('')
-    }
+    if (!label) return
+
+    update([...items, { id: crypto.randomUUID(), label, isDone: false }])
+    setNewItem('')
   }
 
   return (
@@ -88,7 +87,7 @@ const TripChecklist = ({ trip }) => {
             <li
               key={item.id}
               className={`flex items-center gap-2 rounded-xl border px-4 transition ${
-                item.done
+                item.isDone
                   ? 'border-indigo-200 bg-indigo-50'
                   : 'border-slate-200 bg-white hover:border-indigo-200'
               }`}
@@ -96,14 +95,14 @@ const TripChecklist = ({ trip }) => {
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
                 <input
                   type="checkbox"
-                  checked={item.done}
+                  checked={item.isDone}
                   onChange={() => handleToggle(item.id)}
                   className="h-4 w-4 shrink-0 accent-indigo-600"
                 />
 
                 <span
                   className={`min-w-0 break-words text-sm font-medium ${
-                    item.done
+                    item.isDone
                       ? 'text-slate-500 line-through'
                       : 'text-slate-700'
                   }`}
@@ -148,12 +147,12 @@ const TripChecklist = ({ trip }) => {
         </button>
       </form>
 
-      {saveFailed && (
+      {error && (
         <p
           role="alert"
           className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
         >
-          Your checklist could not be saved in this browser. Please try again.
+          {error}
         </p>
       )}
 
