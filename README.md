@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** trips, itineraries, accounts and login are working, and AI can plan your days. The AI assistant is next. See the [roadmap](#roadmap).
+> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [roadmap](#roadmap).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -12,6 +12,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
 - **AI itinerary:** Google Gemini fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and nothing is saved until you say so.
+- **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. The chat is kept in your account until you delete it.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -127,6 +128,7 @@ erDiagram
     USERS ||--o{ SESSIONS : "is logged in with"
     USERS ||--o{ TRIPS : plans
     USERS ||--o{ SAVED_PLACES : saves
+    USERS ||--o{ CHAT_MESSAGES : "chats with AI"
     TRIPS ||--o{ DAYS : has
     TRIPS ||--o{ CHECKLIST_ITEMS : has
     DAYS ||--o{ ACTIVITIES : has
@@ -157,6 +159,13 @@ erDiagram
     SAVED_PLACES {
         uuid user_id PK, FK
         text place_id PK
+        timestamptz created_at
+    }
+    CHAT_MESSAGES {
+        uuid id PK
+        uuid user_id FK
+        text role
+        text text
         timestamptz created_at
     }
     TRIPS {
@@ -211,7 +220,7 @@ erDiagram
 - [x] Backend API, database and secure login
 - [x] Trips saved to your account
 - [x] AI-generated itineraries
-- [ ] AI travel assistant
+- [x] AI travel assistant
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
 - [ ] Memories page with photos pinned on a map
