@@ -12,7 +12,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
 - **AI itinerary:** AI fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
-- **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. The chat is kept in your account until you delete it.
+- **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. Ask it to add, move or remove activities and it changes your itinerary. Every change is checked by the backend, listed in the chat and can be undone. The chat is kept in your account until you delete it.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -238,7 +238,7 @@ erDiagram
 - [x] Backend API, database and secure login
 - [x] Trips saved to your account
 - [x] AI-generated itineraries
-- [x] AI travel assistant
+- [x] AI travel assistant that can change your itinerary
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
 - [ ] Memories page with photos pinned on a map
