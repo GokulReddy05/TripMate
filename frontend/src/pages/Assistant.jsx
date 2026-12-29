@@ -174,13 +174,14 @@ const Assistant = () => {
             )}
           </div>
 
-          {/* Messages */}
+          {/* Messages. "relative" keeps the hidden screen reader labels inside,
+              or they would add empty space below the footer. */}
           <div
             ref={chatRef}
             role="log"
             aria-label="Chat"
             tabIndex={0}
-            className="mt-4 h-[50vh] min-h-72 space-y-4 overflow-y-auto rounded-2xl border border-slate-200 p-4"
+            className="relative mt-4 h-[50vh] min-h-72 space-y-4 overflow-y-auto rounded-2xl border border-slate-200 p-4"
           >
             {messages === null && (
               <p className="py-10 text-center text-sm text-slate-500">
