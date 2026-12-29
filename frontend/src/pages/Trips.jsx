@@ -1,14 +1,15 @@
 import { Luggage, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import CopyBrowserTrips from '../components/account/CopyBrowserTrips'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import TripCard from '../components/trips/TripCard'
-import { getTrips } from '../utils/tripStorage'
+import { useData } from '../context/useData'
 import { sortTrips } from '../utils/tripInfo'
 
 const Trips = () => {
-  const trips = sortTrips(getTrips())
+  const trips = sortTrips(useData().trips)
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -20,6 +21,8 @@ const Trips = () => {
           accent="Journeys"
           description="Every trip you've planned, all in one place."
         />
+
+        <CopyBrowserTrips />
 
         {trips.length === 0 ? (
           <section className="mt-6 rounded-3xl bg-white px-6 py-12 text-center shadow-sm">
