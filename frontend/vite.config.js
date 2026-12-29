@@ -8,7 +8,11 @@ export default defineConfig({
   server: {
     // The app and API share one address, so login cookies stay same-site
     proxy: {
-      '/api': 'http://localhost:4000',
+      '/api': {
+        target: 'http://localhost:4000',
+        // Tells the backend which address Google login should return to
+        changeOrigin: false,
+      },
     },
   },
 })
