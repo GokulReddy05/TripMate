@@ -1,0 +1,43 @@
+import { callApi } from './client'
+import { toApiDestination } from './trips'
+
+const MAX_DAYS_AT_ONCE = 14
+
+export async function fetchIsAiReady() {
+  return (await callApi('/ai/status')).ready
+}
+
+// Asks for ideas for the empty days first, or for every day when none is
+// empty. Returns [{ date, activities }], with nothing saved yet.
+export async function fetchIdeas({ destination, travelType, wishes, days }) {
+  const emptyDays = days.filter((day) => day.activities.length === 0)
+  const daysToPlan = (emptyDays.length > 0 ? emptyDays : days).slice(
+    0,
+    MAX_DAYS_AT_ONCE
+  )
+  const { name, country } = toApiDestination(destination)
+
+  const data = await callApi('/ai/itinerary', {
+    method: 'POST',
+    body: {
+      destination: { name, country },
+      travelType,
+      wishes,
+      days: daysToPlan.map(({ date, activities }) => ({
+        date,
+        // Notes can be private, so they are never sent
+        activities: activities.map(({ category, title, time }) => ({
+          category,
+          title,
+          time: time ?? '',
+        })),
+      })),
+      alreadyPlanned: days
+        .filter((day) => !daysToPlan.includes(day))
+        .flatMap((day) => day.activities.map((activity) => activity.title))
+        .slice(0, 500),
+    },
+  })
+
+  return data.days
+}

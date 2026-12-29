@@ -20,20 +20,23 @@ function fromApi(trip) {
   }
 }
 
-function toApi(trip) {
-  const { properties, geometry } = trip.destination
+export function toApiDestination({ properties, geometry }) {
   const [longitude, latitude] = geometry?.coordinates ?? [null, null]
   const country = properties.country ?? ''
 
   return {
+    name: properties.name || properties.city || country,
+    country,
+    longitude,
+    latitude,
+  }
+}
+
+function toApi(trip) {
+  return {
     journeyName: trip.journeyName,
     travelType: trip.travelType,
-    destination: {
-      name: properties.name || properties.city || country,
-      country,
-      longitude,
-      latitude,
-    },
+    destination: toApiDestination(trip.destination),
     startDate: trip.startDate,
     endDate: trip.endDate,
     cover: trip.cover ?? null,
