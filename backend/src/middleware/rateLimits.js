@@ -29,7 +29,7 @@ export const apiLimiter = createLimiter({
   message: 'Too many requests. Please try again in a few minutes.',
 })
 
-// Counted per IP address, to stop one person making many accounts
+// Counted per IP address, because each signup can send an email
 export const signupLimiter = createLimiter({
   limit: limits.signups,
   message: 'Too many signups. Please try again in 15 minutes.',
