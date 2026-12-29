@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** the frontend is working. Accounts and login work too. Saving trips to accounts and the AI features are in progress. See the [roadmap](#roadmap).
+> **Status:** trips, itineraries, accounts and login are working. The AI features are next. See the [roadmap](#roadmap).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -16,7 +16,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
-- **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0). Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
+- **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
 - **Responsive:** works on phones, tablets and desktops.
 
 ## Screenshots
@@ -81,7 +81,7 @@ npm run dev
 
 Then open the address shown in the terminal, usually http://localhost:5173. The frontend passes `/api` requests to the backend on port 4000.
 
-For now, trips are saved only in your browser, even when you are logged in.
+Trips made in the browser before accounts existed can be moved to an account from the Trips page.
 
 ### Other commands
 
@@ -97,10 +97,12 @@ For now, trips are saved only in your browser, even when you are logged in.
 TripMate/
 ├── frontend/          React app
 │   └── src/
+│       ├── api/          Calls to the backend
 │       ├── components/   Reusable UI, grouped by feature
+│       ├── context/      The logged-in user and their data
 │       ├── data/         Destinations and categories
 │       ├── pages/        One file per page
-│       └── utils/        Dates, storage and trip logic
+│       └── utils/        Dates and trip logic
 ├── backend/           Express API
 │   ├── prisma/           Database schema and migrations
 │   ├── tests/
@@ -122,6 +124,7 @@ erDiagram
     USERS ||--o{ TRIPS : plans
     USERS ||--o{ SAVED_PLACES : saves
     TRIPS ||--o{ DAYS : has
+    TRIPS ||--o{ CHECKLIST_ITEMS : has
     DAYS ||--o{ ACTIVITIES : has
 
     USERS {
@@ -172,6 +175,13 @@ erDiagram
         uuid trip_id FK
         date date
     }
+    CHECKLIST_ITEMS {
+        uuid id PK
+        uuid trip_id FK
+        text label
+        boolean is_done
+        int position
+    }
     ACTIVITIES {
         uuid id PK
         uuid day_id FK
@@ -185,6 +195,7 @@ erDiagram
 
 - **Passwords** are stored only as bcrypt hashes, and the database refuses anything else. Session tokens are stored as hashes too.
 - **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns.
+- **Transactions** save a trip with its days and activities all together or not at all, and row locks keep two saves at once from mixing.
 - **Check and unique constraints** protect the data even if the app has a bug.
 - **Row level security** is on for every table, and only the backend can reach the app's data.
 
@@ -194,7 +205,7 @@ erDiagram
 - [x] Home page with countdown and checklist
 - [x] Explore, profile and settings
 - [x] Backend API, database and secure login
-- [ ] Trips saved to your account
+- [x] Trips saved to your account
 - [ ] AI-generated itineraries and travel assistant
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
