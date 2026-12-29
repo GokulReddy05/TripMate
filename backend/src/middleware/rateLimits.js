@@ -9,6 +9,7 @@ const limits = {
   failedLogins: 5,
   signups: 10,
   ai: 10,
+  chatMessages: 30,
 }
 
 function createLimiter({ limit, message, ...options }) {
@@ -51,5 +52,12 @@ export const loginLimiter = createLimiter({
 export const aiLimiter = createLimiter({
   limit: limits.ai,
   message: "You've used the AI a lot. Please try again in 15 minutes.",
+  keyGenerator: (req) => req.user.id,
+})
+
+// Chat answers are short, so they have a higher limit of their own
+export const chatLimiter = createLimiter({
+  limit: limits.chatMessages,
+  message: "You've asked a lot. Please try again in 15 minutes.",
   keyGenerator: (req) => req.user.id,
 })

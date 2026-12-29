@@ -27,3 +27,7 @@ export const itineraryRequestSchema = z.strictObject({
   // Titles on the other days, so nothing is suggested twice
   alreadyPlanned: z.array(z.string().trim().max(120)).max(500).default([]),
 })
+
+export const messageSchema = z.strictObject({
+  text: z.string().trim().min(1, 'Type a question.').max(1000),
+})
