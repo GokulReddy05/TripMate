@@ -19,12 +19,10 @@ const schema = z.object({
     .transform((value) => value.split(',').map((origin) => origin.trim())),
   // Number of proxies in front of the server, needed for correct client IPs
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  SUPABASE_URL: z.url(),
+  SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  SUPABASE_SECRET_KEY: z.string().min(1),
   DATABASE_URL: z.string().min(1),
-  // Signs the login tokens
-  JWT_SECRET: z.string().min(32),
-  // Google login is off while these are empty
-  GOOGLE_CLIENT_ID: z.string().trim().default(''),
-  GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
 })
 
 const result = schema.safeParse(process.env)

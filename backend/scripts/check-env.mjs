@@ -49,19 +49,6 @@ check(
   !env.SUPABASE_SECRET_KEY?.startsWith('sb_publishable_'),
   'SUPABASE_SECRET_KEY contains the publishable key. Swap the two keys.'
 )
-check(
-  env.JWT_SECRET?.length >= 32,
-  'JWT_SECRET needs at least 32 characters. See .env.example.'
-)
-check(
-  Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET),
-  'Google login needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
-)
-check(
-  !env.GOOGLE_CLIENT_ID ||
-    env.GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com'),
-  'GOOGLE_CLIENT_ID should end with .apps.googleusercontent.com'
-)
 checkDatabaseUrl('DATABASE_URL', '6543')
 checkDatabaseUrl('DIRECT_URL', '5432')
 
