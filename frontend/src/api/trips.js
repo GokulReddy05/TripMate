@@ -3,7 +3,7 @@ import { daysBetween } from '../utils/tripDates'
 import { callApi } from './client'
 
 // The pages use the destination shape of the place search
-function fromApi(trip) {
+export function fromApi(trip) {
   const { name, country, longitude, latitude } = trip.destination
 
   return {

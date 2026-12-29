@@ -56,12 +56,17 @@ const DataProvider = ({ children }) => {
     setAttempt((count) => count + 1)
   }
 
-  async function saveTrip(trip) {
-    const saved = await sendTrip(trip)
-
+  // Shows a trip that is already saved
+  function showTrip(saved) {
     change(({ trips }) => ({
       trips: [...trips.filter((other) => other.id !== saved.id), saved],
     }))
+  }
+
+  async function saveTrip(trip) {
+    const saved = await sendTrip(trip)
+
+    showTrip(saved)
 
     return saved
   }
@@ -150,6 +155,7 @@ const DataProvider = ({ children }) => {
         error: data?.error ?? '',
         isLoading: isAuthLoading || Boolean(userId && !data),
         reload,
+        showTrip,
         saveTrip,
         deleteTrip,
         saveChecklist,

@@ -7,6 +7,7 @@ import {
   sendMessage,
 } from '../api/ai'
 import ChatMessage from '../components/assistant/ChatMessage'
+import TripChange from '../components/assistant/TripChange'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
@@ -29,12 +30,12 @@ function getSuggestions(trip) {
   return [
     `What should I pack for ${place}?`,
     `What is still missing from my ${place} plan?`,
-    `Which local food should I try in ${place}?`,
+    `Add a good local dinner to day 1 in ${place}`,
   ]
 }
 
 const Assistant = () => {
-  const { trips } = useData()
+  const { trips, showTrip, saveTrip } = useData()
   const chatRef = useRef(null)
   const dialogRef = useRef(null)
 
@@ -47,6 +48,8 @@ const Assistant = () => {
   const [error, setError] = useState('')
   const [clearError, setClearError] = useState('')
   const [isClearing, setIsClearing] = useState(false)
+  // The newest change to a trip: { before, trip, isUndone, isBusy, error }
+  const [tripChange, setTripChange] = useState(null)
 
   useEffect(() => {
     Promise.all([fetchIsAiReady(), fetchMessages()])
@@ -65,18 +68,20 @@ const Assistant = () => {
     const chat = chatRef.current
 
     if (chat) chat.scrollTop = chat.scrollHeight
-  }, [messages, pending])
+  }, [messages, pending, tripChange])
 
   async function ask(text) {
-    if (!text || pending) return
+    if (!text || pending || tripChange?.isBusy) return
 
     setPending(text)
     setQuestion('')
     setError('')
 
     try {
-      const newMessages = await sendMessage(text)
+      const { messages: newMessages, change } = await sendMessage(text)
       setMessages((current) => [...current, ...newMessages])
+      setTripChange(change)
+      if (change) showTrip(change.trip)
     } catch (error) {
       setError(error.message)
       // Give the question back, unless the next one is already being typed
@@ -84,6 +89,25 @@ const Assistant = () => {
     }
 
     setPending('')
+  }
+
+  async function handleUndo() {
+    setTripChange((current) => ({ ...current, isBusy: true, error: '' }))
+
+    try {
+      await saveTrip(tripChange.before)
+      setTripChange((current) => ({
+        ...current,
+        isBusy: false,
+        isUndone: true,
+      }))
+    } catch (error) {
+      setTripChange((current) => ({
+        ...current,
+        isBusy: false,
+        error: `The change was not undone. ${error.message}`,
+      }))
+    }
   }
 
   function handleSubmit(e) {
@@ -98,6 +122,7 @@ const Assistant = () => {
     try {
       await removeMessages()
       setMessages([])
+      setTripChange(null)
       setError('')
       dialogRef.current.close()
     } catch (error) {
@@ -117,7 +142,7 @@ const Assistant = () => {
         <PageHeader
           title="Your"
           accent="Assistant"
-          description="Ask about packing, food, places or the trips you've planned."
+          description="Ask about packing, food or places, or ask for a change to your itinerary."
         />
 
         <section className="mt-6 rounded-3xl bg-white px-4 py-5 shadow-sm sm:px-6">
@@ -194,6 +219,17 @@ const Assistant = () => {
               </ChatMessage>
             ))}
 
+            {/* Undo is only safe until the next request */}
+            {tripChange && !pending && (
+              <TripChange
+                trip={tripChange.trip}
+                isUndone={tripChange.isUndone}
+                isBusy={tripChange.isBusy}
+                error={tripChange.error}
+                onUndo={handleUndo}
+              />
+            )}
+
             {pending && (
               <>
                 <ChatMessage role="user">{pending}</ChatMessage>
@@ -215,7 +251,7 @@ const Assistant = () => {
           <form onSubmit={handleSubmit} className="mt-4 flex gap-3">
             <input
               aria-label="Your question"
-              placeholder="Ask about your trip"
+              placeholder="Ask a question or change your trip"
               maxLength={1000}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -236,8 +272,8 @@ const Assistant = () => {
             AI can be wrong, so check visas, prices and opening hours with an
             official source. Your questions, trip names, places, dates,
             activities and checklists are sent to an AI service (Google Gemini
-            or Groq). Google may use them to improve its products. Activity notes are never sent. Please
-            don't type passport or card numbers here.
+            or Groq). Google may use them to improve its products. Notes on
+            your activities are never sent. Please don't type passport or card numbers here.
           </p>
         </section>
 
