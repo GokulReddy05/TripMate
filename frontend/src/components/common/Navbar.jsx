@@ -8,8 +8,8 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
-import { useProfile } from '../../utils/preferences'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -20,9 +20,27 @@ const navLinks = [
 ]
 
 const Navbar = () => {
-  const profile = useProfile()
+  const { user, isLoading, logOut } = useAuth()
+  const navigate = useNavigate()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+
+  async function handleLogout() {
+    setIsLoggingOut(true)
+    setLogoutError('')
+
+    try {
+      await logOut()
+      setIsProfileOpen(false)
+      navigate('/')
+    } catch {
+      setLogoutError('Could not log out. Please try again.')
+    }
+
+    setIsLoggingOut(false)
+  }
 
   return (
     <nav className="relative flex h-20 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
@@ -96,9 +114,11 @@ const Navbar = () => {
               <User size={19} />
             </div>
 
-            <span className="hidden max-w-32 truncate text-sm font-medium text-slate-700 sm:inline">
-              {profile.name}
-            </span>
+            {user && (
+              <span className="hidden max-w-32 truncate text-sm font-medium text-slate-700 sm:inline">
+                {user.name}
+              </span>
+            )}
 
             <ChevronDown
               size={16}
@@ -130,17 +150,56 @@ const Navbar = () => {
                 Settings
               </Link>
 
-              <button
-                className="w-full rounded-xl px-4 py-2.5 text-left text-sm text-red-500 hover:bg-red-50"
-              >
-                Logout
-              </button>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="w-full rounded-xl px-4 py-2.5 text-left text-sm text-red-500 hover:bg-red-50 disabled:opacity-60"
+                >
+                  {isLoggingOut ? 'Logging out...' : 'Logout'}
+                </button>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={() => setIsProfileOpen(false)}
+                    className="block rounded-xl px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    Log In
+                  </Link>
+
+                  <Link
+                    to="/signup"
+                    onClick={() => setIsProfileOpen(false)}
+                    className="block rounded-xl px-4 py-2.5 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+                  >
+                    Sign Up
+                  </Link>
+                </>
+              )}
+
+              {logoutError && (
+                <p role="alert" className="px-4 py-2 text-xs text-red-600">
+                  {logoutError}
+                </p>
+              )}
 
             </div>
           )}
 
         </div>
 
+
+        {/* Hidden until we know, so it doesn't flash for logged-in users */}
+        {!user && !isLoading && (
+          <Link
+            to="/login"
+            className="hidden whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50 md:block"
+          >
+            Log In
+          </Link>
+        )}
 
         {/* Plan a Trip */}
         <Link
