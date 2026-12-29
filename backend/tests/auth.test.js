@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
+import { after, afterEach, before, mock, test } from 'node:test'
 import {
-  createTestEmail,
   createTestUser,
-  removeTestUser,
+  ORIGIN,
   startServer,
   toCookieHeader,
 } from './helpers.js'
 
-const { prisma } = await import('../src/lib/prisma.js')
-const { renewAccess } = await import('../src/services/sessionService.js')
+const realFetch = globalThis.fetch
+const signupDetails = {
+  name: 'Test Traveller',
+  email: 'new@example.com',
+  password: 'long enough',
+}
 
-const newEmail = createTestEmail()
 let api
 let user
 
@@ -20,11 +22,33 @@ before(async () => {
   user = await createTestUser()
 })
 
+afterEach(() => mock.restoreAll())
+
 after(async () => {
   await user?.remove()
-  await removeTestUser(newEmail)
   await api.stop()
 })
+
+// Answers signups in place of Supabase, so tests never send real emails
+function fakeSignup(status, body) {
+  const calls = []
+
+  mock.method(globalThis, 'fetch', (url, options) => {
+    if (!String(url).includes('/auth/v1/signup')) {
+      return realFetch(url, options)
+    }
+
+    calls.push({ url: String(url), body: JSON.parse(options.body) })
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+  })
+
+  return calls
+}
 
 function logIn(password = user.password) {
   return api.request('POST', '/api/auth/login', {
@@ -32,45 +56,12 @@ function logIn(password = user.password) {
   })
 }
 
-function getRefreshCookie(cookies) {
-  return toCookieHeader(cookies)
-    .split('; ')
-    .find((cookie) => cookie.startsWith('tripmate_refresh'))
-}
-
-test('signup creates the user, logs in and stores only a hash', async () => {
-  const body = { name: ' Asha ', email: newEmail, password: 'long enough' }
-  const res = await api.request('POST', '/api/auth/signup', { body })
-
-  assert.equal(res.status, 201)
-  assert.deepEqual(Object.keys(res.body.user), ['id', 'name', 'email'])
-  assert.equal(res.body.user.name, 'Asha')
-  assert.equal(res.cookies.length, 2)
-
-  const saved = await prisma.user.findUnique({
-    where: { email: newEmail },
-    omit: { passwordHash: false },
-  })
-  assert.match(saved.passwordHash, /^\$2b\$12\$/)
-  assert.ok(saved.createdAt && saved.updatedAt && saved.lastLoginAt)
-
-  const again = await api.request('POST', '/api/auth/signup', { body })
-  assert.equal(again.status, 409)
-  assert.equal(again.body.error.code, 'email_taken')
-})
-
-test('queries leave the password hash out by default', async () => {
-  const saved = await prisma.user.findUnique({ where: { id: user.id } })
-
-  assert.equal('passwordHash' in saved, false)
-})
-
-test('login sets safe cookies that identify the user', async () => {
+test('login sets safe cookies and keeps tokens out of the response', async () => {
   const res = await logIn()
 
   assert.equal(res.status, 200)
   assert.deepEqual(res.body, {
-    user: { id: user.id, name: 'Test Traveller', email: user.email },
+    user: { id: user.id, email: user.email, name: 'Test Traveller' },
   })
   assert.equal(res.cookies.length, 2)
   for (const cookie of res.cookies) {
@@ -95,31 +86,83 @@ test('a wrong password and an unknown email look the same', async () => {
   assert.equal(wrong.cookies.length, 0)
 })
 
-test('logout ends that session and leaves other devices logged in', async () => {
-  const phone = getRefreshCookie((await logIn()).cookies)
-  const laptop = getRefreshCookie((await logIn()).cookies)
-  const res = await api.request('POST', '/api/auth/logout', { cookie: phone })
+test('logout clears the cookies and ends the login at Supabase', async () => {
+  const { cookies } = await logIn()
+  const cookie = toCookieHeader(cookies)
+  const res = await api.request('POST', '/api/auth/logout', { cookie })
 
   assert.equal(res.status, 204)
   assert.equal(res.cookies.filter((c) => c.includes('1970')).length, 2)
 
-  const getMe = (cookie) => api.request('GET', '/api/auth/me', { cookie })
-  assert.equal((await getMe(phone)).status, 401)
-  assert.equal((await getMe(laptop)).status, 200)
+  const refreshOnly = cookie.split('; ').find((c) => c.includes('refresh'))
+  const me = await api.request('GET', '/api/auth/me', { cookie: refreshOnly })
+  assert.equal(me.status, 401)
+})
+
+test('logout also works when the access token has expired', async () => {
+  const { cookies } = await logIn()
+  const cookie = toCookieHeader(cookies)
+    .split('; ')
+    .find((c) => c.includes('refresh'))
+
+  assert.equal(
+    (await api.request('POST', '/api/auth/logout', { cookie })).status,
+    204
+  )
+  assert.equal(
+    (await api.request('GET', '/api/auth/me', { cookie })).status,
+    401
+  )
 })
 
 test('logout works when nobody is logged in', async () => {
   assert.equal((await api.request('POST', '/api/auth/logout')).status, 204)
 })
 
-test('a session stops working after its end date', async () => {
-  const cookie = getRefreshCookie((await logIn()).cookies)
-  const token = cookie.split('=')[1]
-  assert.ok(await renewAccess(token))
-
-  await prisma.session.updateMany({
-    where: { userId: user.id },
-    data: { expiresAt: new Date(Date.now() - 1000) },
+test('signup asks for confirmation when Supabase requires it', async () => {
+  const calls = fakeSignup(200, { id: user.id, email: 'new@example.com' })
+  const res = await api.request('POST', '/api/auth/signup', {
+    body: signupDetails,
   })
-  assert.equal(await renewAccess(token), null)
+
+  assert.equal(res.status, 202)
+  assert.deepEqual(res.body, { user: null, confirmEmail: true })
+  assert.equal(res.cookies.length, 0)
+  assert.equal(calls[0].body.data.name, 'Test Traveller')
+  assert.ok(
+    calls[0].url.includes(encodeURIComponent(`${ORIGIN}/login`)),
+    calls[0].url
+  )
+})
+
+test('signup logs in when no confirmation is needed', async () => {
+  fakeSignup(200, user.session)
+  const res = await api.request('POST', '/api/auth/signup', {
+    body: signupDetails,
+  })
+
+  assert.equal(res.status, 201)
+  assert.equal(res.body.user.name, 'Test Traveller')
+  assert.equal(res.cookies.length, 2)
+})
+
+test('signup problems give clear errors', async () => {
+  const cases = [
+    [422, 'user_already_exists', 409, 'email_taken'],
+    [429, 'over_email_send_rate_limit', 503, 'email_limit'],
+    [422, 'weak_password', 400, 'invalid_data'],
+    [400, 'email_address_invalid', 400, 'invalid_data'],
+    [500, 'unexpected_failure', 503, 'login_unavailable'],
+  ]
+
+  for (const [status, code, expectedStatus, expectedCode] of cases) {
+    fakeSignup(status, { code, error_code: code, msg: code })
+    const res = await api.request('POST', '/api/auth/signup', {
+      body: signupDetails,
+    })
+    mock.restoreAll()
+
+    assert.equal(res.status, expectedStatus, code)
+    assert.equal(res.body.error.code, expectedCode)
+  }
 })
