@@ -27,6 +27,7 @@ model User {
   savedPlaces     SavedPlace[]
   trips           Trip[]
   chatMessages    ChatMessage[]
+  aiItineraries   AiItinerary[]
 
   @@map("users")
 }
@@ -91,17 +92,21 @@ model Day {
 }
 
 model Activity {
-  id       String @id @default(uuid(7)) @db.Uuid
-  dayId    String @map("day_id") @db.Uuid
-  category String
-  title    String
+  id            String       @id @default(uuid(7)) @db.Uuid
+  dayId         String       @map("day_id") @db.Uuid
+  category      String
+  title         String
   // 'HH:MM', or empty when no time is set
-  time     String @default("")
-  notes    String @default("")
-  position Int
-  day      Day    @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  time          String       @default("")
+  notes         String       @default("")
+  position      Int
+  // Which AI answer this came from. Empty for the user's own activities.
+  aiItineraryId String?      @map("ai_itinerary_id") @db.Uuid
+  day           Day          @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  aiItinerary   AiItinerary? @relation(fields: [aiItineraryId], references: [id], onDelete: SetNull)
 
   @@index([dayId, position])
+  @@index([aiItineraryId])
   @@map("activities")
 }
 
@@ -128,4 +133,24 @@ model ChatMessage {
 
   @@index([userId, createdAt])
   @@map("chat_messages")
+}
+
+model AiItinerary {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  userId     String     @map("user_id") @db.Uuid
+  placeName  String     @map("place_name")
+  country    String     @default("")
+  travelType String     @map("travel_type")
+  wishes     String     @default("")
+  startDate  DateTime   @map("start_date") @db.Date
+  endDate    DateTime   @map("end_date") @db.Date
+  // [{ date, activities: [{ category, title, time, notes }] }], never edited
+  days       Json
+  model      String
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activities Activity[]
+
+  @@index([userId, createdAt])
+  @@map("ai_itineraries")
 }
