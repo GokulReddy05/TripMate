@@ -52,6 +52,11 @@ export async function getMe(req, res) {
   res.json({ user })
 }
 
+// Which ways to log in are set up
+export function getOptions(req, res) {
+  res.json({ google: isGoogleReady })
+}
+
 // The address the user has the app open on, if it is one of ours
 function getAppOrigin(req) {
   const origin = `${req.protocol}://${req.host}`
