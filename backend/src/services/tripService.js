@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
+import { MAX_ACTIVITIES_PER_DAY } from '../schemas/tripSchemas.js'
 
 const MAX_TRIPS = 100
 const FIRST_CHECKLIST = [
@@ -202,6 +203,107 @@ export async function updateTrip(userId, tripId, trip) {
       })
     )
   })
+}
+
+// Before the first later activity. The order the user chose stays as it is.
+function insertByTime(activities, activity) {
+  const index = activity.time
+    ? activities.findIndex(({ time }) => !time || time > activity.time)
+    : -1
+
+  activities.splice(index < 0 ? activities.length : index, 0, activity)
+}
+
+function applyChange(trip, days, change) {
+  let before = null
+
+  if (change.action !== 'add') {
+    const date = [...days.keys()].find((date) =>
+      days.get(date).some(({ id }) => id === change.activityId)
+    )
+
+    if (!date) {
+      throw new HttpError(
+        409,
+        'activity_not_found',
+        'One of the activities is no longer in your trip.'
+      )
+    }
+
+    const activities = days.get(date)
+    const index = activities.findIndex(({ id }) => id === change.activityId)
+
+    before = { ...activities[index], date }
+    activities.splice(index, 1)
+
+    if (change.action === 'remove') {
+      return { action: 'remove', before, after: null }
+    }
+  }
+
+  const after = before
+    ? { ...before, ...change.fields }
+    : { ...change.activity, date: change.date }
+  const { date, ...activity } = after
+
+  if (date < trip.startDate || date > trip.endDate) {
+    throw new HttpError(
+      409,
+      'outside_trip',
+      'That day is outside your trip dates. You can change the dates on the trip page.'
+    )
+  }
+
+  if (!days.has(date)) days.set(date, [])
+  insertByTime(days.get(date), activity)
+
+  if (days.get(date).length > MAX_ACTIVITIES_PER_DAY) {
+    throw new HttpError(
+      409,
+      'day_full',
+      `A day can have up to ${MAX_ACTIVITIES_PER_DAY} activities.`
+    )
+  }
+
+  return { action: change.action, before, after }
+}
+
+// Adds, updates or removes single activities, as part of the caller's
+// transaction. The trip is read after locking it, so changes saved a moment
+// ago are kept. getChanges receives the trip and returns a list of
+// { action, date, activity }, { action, activityId, fields } or
+// { action, activityId }.
+export async function changeActivities(tx, userId, tripId, getChanges) {
+  await lockTrip(tx, userId, tripId)
+
+  const find = async () =>
+    toTrip(
+      await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        include: wholeTrip,
+      })
+    )
+  const before = await find()
+  const days = new Map(
+    before.days.map(({ date, activities }) => [date, [...activities]])
+  )
+  const changes = (await getChanges(before)).map((change) =>
+    applyChange(before, days, change)
+  )
+
+  await tx.day.deleteMany({ where: { tripId } })
+  await addDays(
+    tx,
+    userId,
+    tripId,
+    [...days].map(([date, activities]) => ({ date, activities }))
+  )
+  await tx.trip.update({
+    where: { id: tripId },
+    data: { updatedAt: new Date() },
+  })
+
+  return { before, trip: await find(), changes }
 }
 
 export async function deleteTrip(userId, tripId) {
