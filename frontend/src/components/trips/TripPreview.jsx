@@ -245,7 +245,8 @@ const TripPreview = ({
             </button>
             <p className='mt-2 text-xs text-slate-400'>
               Sends your destination, dates, travel type, activity names and
-              this note to Google Gemini. Never your notes or documents.
+              this note to an AI service (Google Gemini or Groq). Never your
+              notes or documents.
             </p>
 
             {earlierIdeas.length > 0 && (

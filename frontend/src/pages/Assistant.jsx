@@ -235,8 +235,8 @@ const Assistant = () => {
           <p className="mt-3 text-xs text-slate-500">
             AI can be wrong, so check visas, prices and opening hours with an
             official source. Your questions, trip names, places, dates,
-            activities and checklists are sent to Google Gemini, which may use
-            them to improve its products. Activity notes are never sent. Please
+            activities and checklists are sent to an AI service (Google Gemini
+            or Groq). Google may use them to improve its products. Activity notes are never sent. Please
             don't type passport or card numbers here.
           </p>
         </section>
