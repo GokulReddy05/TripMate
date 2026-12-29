@@ -70,7 +70,7 @@ function answerWithDays(days) {
 function ask(body = request, account = user) {
   const cookie = account && `tripmate_access=${account.session.accessToken}`
 
-  return api.request('POST', '/api/ai/itinerary', { body, cookie })
+  return api.request('POST', '/api/ai/itineraries', { body, cookie })
 }
 
 test('only suggestions that follow our rules are returned', async () => {
@@ -94,14 +94,61 @@ test('only suggestions that follow our rules are returned', async () => {
   ])
   const res = await ask()
 
-  assert.equal(res.status, 200)
-  assert.deepEqual(res.body.days, [
+  assert.equal(res.status, 201)
+  assert.deepEqual(res.body.itinerary.days, [
     { date: '2027-01-22', activities: [idea('Fushimi Inari Shrine')] },
     { date: '2027-01-23', activities: [idea('Nishiki Market')] },
   ])
   assert.deepEqual(JSON.parse(sent.body.input), request)
   assert.equal(sent.body.store, false)
   assert.equal(sent.headers['x-goog-api-key'], 'test-gemini-key')
+})
+
+test('ideas stay linked to the AI answer, only for their owner', async () => {
+  const other = await createTestUser()
+  const call = (account, method, path, body) =>
+    api.request(method, `/api${path}`, {
+      body,
+      cookie: `tripmate_access=${account.session.accessToken}`,
+    })
+
+  try {
+    answerWithDays([{ date: '2027-01-23', activities: [idea('Gion')] }])
+    const { itinerary } = (await ask()).body
+    const list = (await call(user, 'GET', '/ai/itineraries')).body.itineraries
+
+    assert.deepEqual(list[0], itinerary)
+    assert.deepEqual(
+      (await call(other, 'GET', '/ai/itineraries')).body.itineraries,
+      []
+    )
+
+    const trip = {
+      journeyName: 'Kyoto',
+      travelType: 'Couple',
+      destination: { name: 'Kyoto' },
+      startDate: '2027-01-23',
+      endDate: '2027-01-23',
+      days: [
+        {
+          date: '2027-01-23',
+          activities: [
+            { ...idea('Gion'), aiItineraryId: itinerary.id },
+            idea('My own plan'),
+          ],
+        },
+      ],
+    }
+    const getLinks = async (account) =>
+      (await call(account, 'POST', '/trips', trip)).body.trip.days[0].activities.map(
+        (activity) => activity.aiItineraryId
+      )
+
+    assert.deepEqual(await getLinks(user), [itinerary.id, null])
+    assert.deepEqual(await getLinks(other), [null, null])
+  } finally {
+    await other.remove()
+  }
 })
 
 test('problems at Gemini become clear messages', async () => {
@@ -149,7 +196,7 @@ test('the backup model answers when the first one is full or silent', async () =
 
   for (fail of failures) {
     models = []
-    assert.equal((await ask()).status, 200)
+    assert.equal((await ask()).status, 201)
     assert.deepEqual(models, ['gemini-3.5-flash-lite', 'gemini-helium'])
   }
 })
@@ -164,17 +211,20 @@ test('Gemini is not called without a login or for bad requests', async () => {
 })
 
 test('each user has their own AI limit', async () => {
-  const other = await createTestUser()
+  const [other, third] = await Promise.all([
+    createTestUser(),
+    createTestUser(),
+  ])
 
   try {
     answerWithDays([{ date: '2027-01-23', activities: [idea('Gion')] }])
     for (let i = 0; i < 10; i++) {
-      assert.equal((await ask(request, other)).status, 200)
+      assert.equal((await ask(request, other)).status, 201)
     }
 
     assert.equal((await ask(request, other)).status, 429)
-    assert.equal((await ask()).status, 200)
+    assert.equal((await ask(request, third)).status, 201)
   } finally {
-    await other.remove()
+    await Promise.all([other.remove(), third.remove()])
   }
 })
