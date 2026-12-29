@@ -42,11 +42,12 @@ function toApi(trip) {
     cover: trip.cover ?? null,
     days: trip.days.map(({ date, activities }) => ({
       date,
-      activities: activities.map(({ category, title, time, notes }) => ({
-        category,
-        title,
-        time: time ?? '',
-        notes: notes ?? '',
+      activities: activities.map((activity) => ({
+        category: activity.category,
+        title: activity.title,
+        time: activity.time ?? '',
+        notes: activity.notes ?? '',
+        aiItineraryId: activity.aiItineraryId ?? null,
       })),
     })),
   }
@@ -80,4 +81,9 @@ export function sendChecklist(tripId, items) {
     method: 'PUT',
     body: { items: items.map(({ label, isDone }) => ({ label, isDone })) },
   })
+}
+
+// [{ date, kind, condition, high, low, rainChance }]
+export async function fetchWeather(tripId) {
+  return (await callApi(`/trips/${tripId}/weather`)).days
 }

@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { CalendarDays, MapPin, Pencil, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { fetchWeather } from '../api/trips'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
+import DayWeather from '../components/trips/DayWeather'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
 import {
@@ -25,6 +28,31 @@ const Itinerary = () => {
     getNextTrip(trips) ??
     trips[0]
 
+  const tripId = trip?.id
+
+  // { tripId, days } or { tripId, error }
+  const [loadedWeather, setLoadedWeather] = useState(null)
+
+  useEffect(() => {
+    if (!tripId) return
+
+    let isCurrent = true
+
+    fetchWeather(tripId)
+      .then((days) => ({ tripId, days }))
+      .catch((error) => ({ tripId, error: error.message }))
+      .then((result) => {
+        if (isCurrent) setLoadedWeather(result)
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [tripId])
+
+  // Ignore the weather of a trip that was open before
+  const weather = loadedWeather?.tripId === tripId ? loadedWeather : null
+
   const today = getToday()
 
   // Every date of the trip, including days not added to the itinerary yet
@@ -44,6 +72,8 @@ const Itinerary = () => {
   const activities = sortByTime(
     trip?.days.find((day) => day.date === selectedDate)?.activities ?? []
   )
+
+  const dayWeather = weather?.days?.find((day) => day.date === selectedDate)
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -166,15 +196,26 @@ const Itinerary = () => {
 
             {/* Selected day */}
             <section className="mt-2 rounded-3xl bg-white px-6 py-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-bold text-slate-900">
-                  Day {tripDates.indexOf(selectedDate) + 1}
-                </h2>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Day {tripDates.indexOf(selectedDate) + 1}
+                  </h2>
 
-                <p className="text-xs font-medium text-slate-600">
-                  {activities.length}{' '}
-                  {activities.length === 1 ? 'Activity' : 'Activities'}
-                </p>
+                  <p className="mt-1 text-xs font-medium text-slate-600">
+                    {activities.length}{' '}
+                    {activities.length === 1 ? 'Activity' : 'Activities'}
+                  </p>
+                </div>
+
+                {/* Weather */}
+                {dayWeather && <DayWeather weather={dayWeather} />}
+
+                {weather?.error && (
+                  <p className="max-w-48 text-right text-xs text-slate-500">
+                    {weather.error}
+                  </p>
+                )}
               </div>
 
               <div className="mt-2">
