@@ -7,25 +7,26 @@ datasource db {
 }
 
 model User {
-  id              String       @id @default(uuid(7)) @db.Uuid
+  id              String        @id @default(uuid(7)) @db.Uuid
   name            String
   // Always lowercase
-  email           String       @unique
+  email           String        @unique
   // A bcrypt hash, never plain text. Empty for users who only use Google.
   password        String?
-  googleId        String?      @unique @map("google_id")
-  emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz
-  avatarUrl       String?      @map("avatar_url")
-  homeCity        String       @default("") @map("home_city")
-  about           String       @default("")
-  travelType      String       @default("Couple") @map("travel_type")
-  timeFormat      String       @default("24h") @map("time_format")
-  lastLoginAt     DateTime?    @map("last_login_at") @db.Timestamptz
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  googleId        String?       @unique @map("google_id")
+  emailVerifiedAt DateTime?     @map("email_verified_at") @db.Timestamptz
+  avatarUrl       String?       @map("avatar_url")
+  homeCity        String        @default("") @map("home_city")
+  about           String        @default("")
+  travelType      String        @default("Couple") @map("travel_type")
+  timeFormat      String        @default("24h") @map("time_format")
+  lastLoginAt     DateTime?     @map("last_login_at") @db.Timestamptz
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   sessions        Session[]
   savedPlaces     SavedPlace[]
   trips           Trip[]
+  chatMessages    ChatMessage[]
 
   @@map("users")
 }
@@ -114,4 +115,17 @@ model ChecklistItem {
 
   @@index([tripId, position])
   @@map("checklist_items")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // 'user' or 'assistant'
+  role      String
+  text      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("chat_messages")
 }
