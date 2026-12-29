@@ -10,7 +10,7 @@ const PROFILE_KEY = 'tripmateProfile'
 const SETTINGS_KEY = 'tripmateSettings'
 const FAVORITES_KEY = 'tripmateFavorites'
 
-const defaultProfile = { name: 'Gokul', homeCity: '', about: '' }
+const defaultProfile = { name: '', homeCity: '', about: '' }
 const defaultSettings = { travelType: 'Couple', timeFormat: '24h' }
 
 export function useProfile() {

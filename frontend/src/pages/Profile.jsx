@@ -11,6 +11,7 @@ import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import DestinationCard from '../components/explore/DestinationCard'
+import { useAuth } from '../context/useAuth'
 import { destinations } from '../data/destinations'
 import { saveProfile, useFavorites, useProfile } from '../utils/preferences'
 import { calculateTripDays } from '../utils/tripDates'
@@ -21,9 +22,14 @@ const inputStyle =
   'mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 
 const Profile = () => {
-  const profile = useProfile()
+  const savedProfile = useProfile()
+  const { user } = useAuth()
+  const profile = {
+    ...savedProfile,
+    name: savedProfile.name || user?.name || 'Traveller',
+  }
   const { favorites, toggleFavorite } = useFavorites()
-  const [form, setForm] = useState(profile)
+  const [form, setForm] = useState(savedProfile)
   const [message, setMessage] = useState(null)
 
   const trips = getTrips()
@@ -166,6 +172,7 @@ const Profile = () => {
                   name="name"
                   autoComplete="name"
                   maxLength={40}
+                  placeholder={profile.name}
                   value={form.name}
                   onChange={handleChange}
                   className={inputStyle}
