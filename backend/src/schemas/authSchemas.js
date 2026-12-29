@@ -13,10 +13,14 @@ export const signupSchema = z.strictObject({
   password: z
     .string()
     .min(8, 'Use at least 8 characters.')
-    .max(72, 'Use at most 72 characters.'),
+    // bcrypt ignores everything after 72 bytes
+    .refine(
+      (password) => Buffer.byteLength(password) <= 72,
+      'Use a shorter password.'
+    ),
 })
 
 export const loginSchema = z.strictObject({
   email,
-  password: z.string().min(1, 'Enter your password.').max(72),
+  password: z.string().min(1, 'Enter your password.').max(200),
 })
