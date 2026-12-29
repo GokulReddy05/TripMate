@@ -80,6 +80,22 @@ export const tripSchema = z
     })
   })
 
+const checklistItemsSchema = z
+  .array(
+    z.strictObject({
+      label: z.string().trim().min(1, 'Enter an item.').max(60),
+      isDone: z.boolean(),
+    })
+  )
+  .max(50, 'A checklist can have up to 50 items.')
+
+export const checklistSchema = z.strictObject({ items: checklistItemsSchema })
+
+// A new trip can bring its own checklist, or start with the usual one
+export const newTripSchema = tripSchema.safeExtend({
+  checklist: checklistItemsSchema.optional(),
+})
+
 export const tripParamsSchema = z.object({
   tripId: z.uuid('This trip link is not valid.'),
 })
