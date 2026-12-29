@@ -1,0 +1,213 @@
+import { randomUUID } from 'node:crypto'
+import { prisma } from '../lib/prisma.js'
+import { HttpError } from '../middleware/errors.js'
+
+const MAX_TRIPS = 100
+const FIRST_CHECKLIST = [
+  'Passport',
+  'Visa',
+  'Flights',
+  'Hotel',
+  'Travel insurance',
+  'Packing',
+].map((label) => ({ label, isDone: false }))
+
+const wholeTrip = {
+  days: {
+    orderBy: { date: 'asc' },
+    include: { activities: { orderBy: { position: 'asc' } } },
+  },
+  checklist: { orderBy: { position: 'asc' } },
+}
+
+function tripNotFound() {
+  return new HttpError(404, 'trip_not_found', "We couldn't find this trip.")
+}
+
+// Dates without a time are stored as midnight UTC
+function toDate(text) {
+  return new Date(`${text}T00:00:00Z`)
+}
+
+function toText(date) {
+  return date.toISOString().slice(0, 10)
+}
+
+function toChecklist(items) {
+  return items.map(({ id, label, isDone }) => ({ id, label, isDone }))
+}
+
+// The shape the app receives
+function toTrip(trip) {
+  return {
+    id: trip.id,
+    journeyName: trip.journeyName,
+    travelType: trip.travelType,
+    destination: {
+      name: trip.placeName,
+      country: trip.country,
+      longitude: trip.longitude,
+      latitude: trip.latitude,
+    },
+    startDate: toText(trip.startDate),
+    endDate: toText(trip.endDate),
+    cover: trip.cover,
+    days: trip.days.map((day) => ({
+      id: day.id,
+      date: toText(day.date),
+      activities: day.activities.map(
+        ({ id, category, title, time, notes }) => ({
+          id,
+          category,
+          title,
+          time,
+          notes,
+        })
+      ),
+    })),
+    checklist: toChecklist(trip.checklist),
+    createdAt: trip.createdAt,
+  }
+}
+
+// The columns of the trips table
+function toColumns({ destination, startDate, endDate, ...trip }) {
+  return {
+    journeyName: trip.journeyName,
+    travelType: trip.travelType,
+    placeName: destination.name,
+    country: destination.country,
+    longitude: destination.longitude,
+    latitude: destination.latitude,
+    startDate: toDate(startDate),
+    endDate: toDate(endDate),
+    cover: trip.cover,
+  }
+}
+
+// Two inserts in total, however many days and activities there are
+async function addDays(tx, tripId, days) {
+  const newDays = days.map((day) => ({ ...day, id: randomUUID() }))
+
+  await tx.day.createMany({
+    data: newDays.map(({ id, date }) => ({ id, tripId, date: toDate(date) })),
+  })
+  await tx.activity.createMany({
+    data: newDays.flatMap((day) =>
+      day.activities.map((activity, position) => ({
+        ...activity,
+        dayId: day.id,
+        position,
+      }))
+    ),
+  })
+}
+
+function addChecklist(tx, tripId, items) {
+  return tx.checklistItem.createMany({
+    data: items.map((item, position) => ({ ...item, tripId, position })),
+  })
+}
+
+// Locks a row until the transaction ends, so two changes can't mix
+function lockUser(tx, userId) {
+  return tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`
+}
+
+async function lockTrip(tx, userId, tripId) {
+  const rows = await tx.$queryRaw`
+    SELECT id FROM trips
+    WHERE id = ${tripId}::uuid AND user_id = ${userId}::uuid
+    FOR UPDATE
+  `
+
+  if (rows.length === 0) throw tripNotFound()
+}
+
+export async function listTrips(userId) {
+  const trips = await prisma.trip.findMany({
+    where: { userId },
+    orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+    include: wholeTrip,
+  })
+
+  return trips.map(toTrip)
+}
+
+export async function getTrip(userId, tripId) {
+  const trip = await prisma.trip.findFirst({
+    where: { id: tripId, userId },
+    include: wholeTrip,
+  })
+
+  if (!trip) throw tripNotFound()
+
+  return toTrip(trip)
+}
+
+export async function createTrip(userId, trip) {
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId)
+
+    if ((await tx.trip.count({ where: { userId } })) >= MAX_TRIPS) {
+      throw new HttpError(
+        409,
+        'too_many_trips',
+        `You can save up to ${MAX_TRIPS} trips. Delete one to add another.`
+      )
+    }
+
+    const { id } = await tx.trip.create({
+      data: { ...toColumns(trip), userId },
+    })
+
+    await addDays(tx, id, trip.days)
+    await addChecklist(tx, id, trip.checklist ?? FIRST_CHECKLIST)
+
+    return toTrip(
+      await tx.trip.findUniqueOrThrow({ where: { id }, include: wholeTrip })
+    )
+  })
+}
+
+// Replaces the trip and its days. The checklist is changed separately.
+export async function updateTrip(userId, tripId, trip) {
+  return prisma.$transaction(async (tx) => {
+    await lockTrip(tx, userId, tripId)
+
+    await tx.trip.update({ where: { id: tripId }, data: toColumns(trip) })
+    await tx.day.deleteMany({ where: { tripId } })
+    await addDays(tx, tripId, trip.days)
+
+    return toTrip(
+      await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        include: wholeTrip,
+      })
+    )
+  })
+}
+
+export async function deleteTrip(userId, tripId) {
+  const { count } = await prisma.trip.deleteMany({
+    where: { id: tripId, userId },
+  })
+
+  if (count === 0) throw tripNotFound()
+}
+
+export async function updateChecklist(userId, tripId, items) {
+  return prisma.$transaction(async (tx) => {
+    await lockTrip(tx, userId, tripId)
+
+    await tx.checklistItem.deleteMany({ where: { tripId } })
+    await addChecklist(tx, tripId, items)
+
+    return toChecklist(
+      await tx.checklistItem.findMany({
+        where: { tripId },
+        orderBy: { position: 'asc' },
+      })
+    )
+  })
+}
