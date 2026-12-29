@@ -13,17 +13,18 @@ import ActivityItem from '../components/trips/ActivityItem'
 import DeleteTripButton from '../components/trips/DeleteTripButton'
 import TripNotFound from '../components/trips/TripNotFound'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
+import { useData } from '../context/useData'
 import {
   calculateTripDays,
   formatDate,
   formatDayDate,
 } from '../utils/tripDates'
 import { formatDestination, getTripStats } from '../utils/tripInfo'
-import { getTrip } from '../utils/tripStorage'
 
 const TripDetails = () => {
   const { tripId } = useParams()
-  const trip = getTrip(tripId)
+  const { trips } = useData()
+  const trip = trips.find((item) => item.id === tripId)
 
   if (!trip) {
     return <TripNotFound />

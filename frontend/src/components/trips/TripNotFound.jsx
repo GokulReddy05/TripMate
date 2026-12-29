@@ -12,7 +12,7 @@ const TripNotFound = () => {
         </h1>
 
         <p className="mt-1 text-sm text-slate-500">
-          It may have been saved in a different browser.
+          It may have been deleted, or belong to a different account.
         </p>
 
         <Link

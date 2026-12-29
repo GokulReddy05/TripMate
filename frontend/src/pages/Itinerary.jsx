@@ -5,6 +5,7 @@ import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
+import { useData } from '../context/useData'
 import {
   addDays,
   calculateTripDays,
@@ -13,7 +14,6 @@ import {
   getToday,
 } from '../utils/tripDates'
 import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
-import { getTrips } from '../utils/tripStorage'
 
 // Activities without a time go last
 function sortByTime(activities) {
@@ -25,7 +25,7 @@ function sortByTime(activities) {
 const Itinerary = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const trips = sortTrips(getTrips())
+  const trips = sortTrips(useData().trips)
   const trip =
     trips.find((item) => item.id === searchParams.get('trip')) ??
     getNextTrip(trips) ??

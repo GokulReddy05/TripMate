@@ -1,10 +1,10 @@
 import { MapPin } from 'lucide-react'
+import { useData } from '../../context/useData'
 import { activityCategories } from '../../data/activityCategories'
-import { useSettings } from '../../utils/preferences'
 import { formatTime } from '../../utils/tripDates'
 
 const ActivityItem = ({ activity }) => {
-  const { timeFormat } = useSettings()
+  const { timeFormat } = useData().profile
 
   const ActivityIcon =
     activityCategories.find(
