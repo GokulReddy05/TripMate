@@ -84,6 +84,29 @@ if (urlIsOk && env.SUPABASE_PUBLISHABLE_KEY) {
   }
 }
 
+// Ask Gemini whether it accepts the key and has our model
+if (env.GEMINI_API_KEY) {
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}`,
+      {
+        headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
+        signal: AbortSignal.timeout(10000),
+      }
+    )
+    check(
+      response.ok,
+      `Gemini did not accept GEMINI_API_KEY for ${model} (status ${response.status}).`
+    )
+  } catch {
+    problems.push('Could not reach Gemini. Check your internet.')
+  }
+} else {
+  console.log('AI is off: GEMINI_API_KEY is empty.')
+}
+
 if (problems.length > 0) {
   console.log(`Not ready yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`)
   process.exitCode = 1
