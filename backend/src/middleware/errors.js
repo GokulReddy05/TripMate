@@ -1,4 +1,17 @@
-import { HttpError } from '../lib/httpError.js'
+// An error whose message is safe to show to the user
+export class HttpError extends Error {
+  constructor(status, code, message, details) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+// Used by routes whose service doesn't exist yet
+export function notBuilt() {
+  return new HttpError(501, 'not_built', 'This is not built yet.')
+}
 
 export function notFound(req, res, next) {
   next(new HttpError(404, 'not_found', 'Not found.'))
