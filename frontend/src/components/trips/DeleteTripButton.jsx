@@ -1,28 +1,32 @@
 import { useRef, useState } from 'react'
 import { Trash } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { deleteTrip } from '../../utils/tripStorage'
+import { useData } from '../../context/useData'
 import ConfirmDialog from '../common/ConfirmDialog'
 
 const DeleteTripButton = ({ trip }) => {
+  const { deleteTrip } = useData()
   const dialogRef = useRef(null)
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
 
   function handleOpen() {
     setError('')
     dialogRef.current.showModal()
   }
 
-  function handleDelete() {
-    try {
-      deleteTrip(trip.id)
-    } catch {
-      setError('This trip could not be deleted. Please try again.')
-      return
-    }
+  async function handleDelete() {
+    setIsDeleting(true)
+    setError('')
 
-    navigate('/trips', { replace: true })
+    try {
+      await deleteTrip(trip.id)
+      navigate('/trips', { replace: true })
+    } catch (error) {
+      setError(`This trip was not deleted. ${error.message}`)
+      setIsDeleting(false)
+    }
   }
 
   return (
@@ -41,6 +45,7 @@ const DeleteTripButton = ({ trip }) => {
         title="Delete this trip?"
         cancelLabel="Keep Trip"
         error={error}
+        isBusy={isDeleting}
         onConfirm={handleDelete}
       >
         "{trip.journeyName}" and its itinerary will be removed. This can't
