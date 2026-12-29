@@ -16,7 +16,8 @@ import CoverSelector from '../components/trips/CoverSelector'
 import ItineraryBuilderForm from '../components/trips/ItineraryBuilderForm'
 import TripPreview from '../components/trips/TripPreview'
 import TripNotFound from '../components/trips/TripNotFound'
-import { fetchIdeas, fetchIsAiReady } from '../api/ai'
+import { askForIdeas, fetchIsAiReady, fetchItineraries } from '../api/ai'
+import { toApiDestination } from '../api/trips'
 import { useData } from '../context/useData'
 import {
   addMissingDays,
@@ -74,6 +75,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
   const [isAiReady, setIsAiReady] = useState(false)
   const [isImproving, setIsImproving] = useState(false)
   const [wishes, setWishes] = useState('')
+  const [itineraries, setItineraries] = useState([])
   const messageRef = useRef(null)
 
   useEffect(() => {
@@ -81,6 +83,11 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
       .then(setIsAiReady)
       .catch(() => {
         // The AI buttons stay hidden
+      })
+    fetchItineraries()
+      .then(setItineraries)
+      .catch(() => {
+        // Earlier ideas are only an extra
       })
   }, [])
 
@@ -146,7 +153,80 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
     return newDays
   }
 
-  // Adds AI ideas around what is already planned. Nothing is saved yet.
+  // Earlier AI answers for this destination and these dates
+  const placeName =
+    selectedDestination && toApiDestination(selectedDestination).name
+  const earlierIdeas = itineraries.filter(
+    (itinerary) =>
+      itinerary.destination.name === placeName &&
+      itinerary.days.some(({ date }) => date >= startDate && date <= endDate)
+  )
+
+  // Adds an AI answer around what is already planned, without repeating
+  // anything. The trip itself isn't saved yet.
+  function addIdeas(itinerary, currentDays) {
+    const used = new Set(
+      currentDays.flatMap((day) =>
+        day.activities.map(({ title }) => title.trim().toLowerCase())
+      )
+    )
+    const newActivities = new Map(
+      itinerary.days.map(({ date, activities }) => [
+        date,
+        activities
+          .filter(({ title }) => !used.has(title.trim().toLowerCase()))
+          .map((activity) => ({
+            ...activity,
+            id: crypto.randomUUID(),
+            aiItineraryId: itinerary.id,
+          })),
+      ])
+    )
+    const undoIds = currentDays.flatMap((day) =>
+      (newActivities.get(day.date) ?? []).map(({ id }) => id)
+    )
+
+    if (undoIds.length === 0) {
+      setMessage({
+        type: 'success',
+        text: 'These ideas are already in your trip.',
+        scrollTo: true,
+      })
+      return
+    }
+
+    setDays((current) =>
+      current.map((day) =>
+        newActivities.get(day.date)?.length
+          ? {
+              ...day,
+              activities: sortByTime([
+                ...day.activities,
+                ...newActivities.get(day.date),
+              ]),
+            }
+          : day
+      )
+    )
+    setMessage({
+      type: 'success',
+      text: `Added ${undoIds.length} AI ${undoIds.length === 1 ? 'idea' : 'ideas'}. AI can be wrong, so check places and opening hours before you go. Save your trip to keep them.`,
+      undoIds,
+      scrollTo: true,
+    })
+  }
+
+  function handleAddEarlier(itinerary) {
+    const openedDays = openItinerary()
+
+    if (!openedDays) return
+
+    const allDays = addMissingDays(openedDays, startDate, tripDays)
+
+    setDays(allDays)
+    addIdeas(itinerary, allDays)
+  }
+
   async function handleImprove() {
     if (!selectedDestination) {
       setMessage({
@@ -172,42 +252,15 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
     })
 
     try {
-      const ideas = await fetchIdeas({
+      const itinerary = await askForIdeas({
         destination: selectedDestination,
         travelType,
         wishes,
         days: allDays,
       })
-      const newActivities = new Map(
-        ideas.map(({ date, activities }) => [
-          date,
-          activities.map((activity) => ({
-            ...activity,
-            id: crypto.randomUUID(),
-          })),
-        ])
-      )
-      const undoIds = [...newActivities.values()].flat().map(({ id }) => id)
 
-      setDays((current) =>
-        current.map((day) =>
-          newActivities.get(day.date)?.length
-            ? {
-                ...day,
-                activities: sortByTime([
-                  ...day.activities,
-                  ...newActivities.get(day.date),
-                ]),
-              }
-            : day
-        )
-      )
-      setMessage({
-        type: 'success',
-        text: `Added ${undoIds.length} AI ${undoIds.length === 1 ? 'idea' : 'ideas'}. AI can be wrong, so check places and opening hours before you go. Save your trip to keep them.`,
-        undoIds,
-        scrollTo: true,
-      })
+      setItineraries((current) => [itinerary, ...current])
+      addIdeas(itinerary, allDays)
     } catch (error) {
       setMessage({ type: 'error', text: error.message, scrollTo: true })
     }
@@ -529,6 +582,8 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
             setWishes={setWishes}
             onImprove={isAiReady ? handleImprove : null}
             isImproving={isImproving}
+            earlierIdeas={earlierIdeas}
+            onAddEarlier={handleAddEarlier}
           />
 
         </div>

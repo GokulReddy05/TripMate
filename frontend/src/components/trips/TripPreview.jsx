@@ -10,6 +10,7 @@ import {
 import tripPreview from '../../assets/images/trip-preview.png'
 import { formatDate } from '../../utils/tripDates'
 import { formatDestination, getTripStats } from '../../utils/tripInfo'
+import EarlierIdeas from './EarlierIdeas'
 
 const TripPreview = ({
   journeyName,
@@ -28,6 +29,8 @@ const TripPreview = ({
   setWishes,
   onImprove,
   isImproving,
+  earlierIdeas,
+  onAddEarlier,
 }) => {
   const stats = getTripStats(days)
 
@@ -244,6 +247,14 @@ const TripPreview = ({
               Sends your destination, dates, travel type, activity names and
               this note to Google Gemini. Never your notes or documents.
             </p>
+
+            {earlierIdeas.length > 0 && (
+              <EarlierIdeas
+                itineraries={earlierIdeas}
+                onAdd={onAddEarlier}
+                isDisabled={isImproving}
+              />
+            )}
         </div>
       )}
     </section>

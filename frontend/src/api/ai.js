@@ -8,8 +8,8 @@ export async function fetchIsAiReady() {
 }
 
 // Asks for ideas for the empty days first, or for every day when none is
-// empty. Returns [{ date, activities }], with nothing saved yet.
-export async function fetchIdeas({ destination, travelType, wishes, days }) {
+// empty. Returns the AI's answer: { id, destination, days, createdAt }.
+export async function askForIdeas({ destination, travelType, wishes, days }) {
   const emptyDays = days.filter((day) => day.activities.length === 0)
   const daysToPlan = (emptyDays.length > 0 ? emptyDays : days).slice(
     0,
@@ -17,7 +17,7 @@ export async function fetchIdeas({ destination, travelType, wishes, days }) {
   )
   const { name, country } = toApiDestination(destination)
 
-  const data = await callApi('/ai/itinerary', {
+  const data = await callApi('/ai/itineraries', {
     method: 'POST',
     body: {
       destination: { name, country },
@@ -39,7 +39,12 @@ export async function fetchIdeas({ destination, travelType, wishes, days }) {
     },
   })
 
-  return data.days
+  return data.itinerary
+}
+
+// Earlier answers, newest first
+export async function fetchItineraries() {
+  return (await callApi('/ai/itineraries')).itineraries
 }
 
 export async function fetchMessages() {
