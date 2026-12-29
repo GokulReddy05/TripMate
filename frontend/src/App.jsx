@@ -7,6 +7,8 @@ import Explore from './pages/Explore'
 import Itinerary from './pages/Itinerary'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
 import NotFound from './pages/NotFound'
 import ScrollToTop from './components/common/ScrollToTop'
 
@@ -25,6 +27,8 @@ const App = () => {
           <Route path='/itinerary' element ={<Itinerary/>}/>
           <Route path='/profile' element ={<Profile/>}/>
           <Route path='/settings' element ={<Settings/>}/>
+          <Route path='/login' element ={<Login/>}/>
+          <Route path='/signup' element ={<Signup/>}/>
           <Route path='*' element ={<NotFound/>}/>
         </Routes>
       </BrowserRouter>
