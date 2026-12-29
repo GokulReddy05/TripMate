@@ -10,6 +10,13 @@ const { env } = await import('../src/config/env.js')
 const { prisma } = await import('../src/lib/prisma.js')
 const { signUp } = await import('../src/services/authService.js')
 
+// A last check, so tests can never write to the real database
+const [database] = await prisma.$queryRaw`SELECT current_database() AS name`
+
+if (database.name !== 'tripmate_test') {
+  throw new Error('Use "npm test", which runs on the test database.')
+}
+
 export const ORIGIN = env.APP_ORIGINS[0]
 
 // Starts an app on a free port and returns a function for calling it
