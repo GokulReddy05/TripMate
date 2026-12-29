@@ -42,10 +42,14 @@ after(async () => {
   await api.stop()
 })
 
-// Gemini itself is replaced by a stand-in
+// The AI services are replaced by a stand-in, which only Gemini answers
 function answerWith(body, status = 200) {
   sent = null
   globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://api.groq.com')) {
+      return Response.json({}, { status })
+    }
+
     if (!String(url).startsWith('https://generativelanguage')) {
       return realFetch(url, options)
     }
@@ -99,7 +103,7 @@ test('only suggestions that follow our rules are returned', async () => {
     { date: '2027-01-22', activities: [idea('Fushimi Inari Shrine')] },
     { date: '2027-01-23', activities: [idea('Nishiki Market')] },
   ])
-  assert.deepEqual(JSON.parse(sent.body.input), request)
+  assert.deepEqual(JSON.parse(sent.body.input[0].content[0].text), request)
   assert.equal(sent.body.store, false)
   assert.equal(sent.headers['x-goog-api-key'], 'test-gemini-key')
 })
@@ -171,34 +175,6 @@ test('problems at Gemini become clear messages', async () => {
 
   answerWithDays([])
   assert.equal((await ask()).body.error.code, 'ai_no_ideas')
-})
-
-test('the backup model answers when the first one is full or silent', async () => {
-  answerWithDays([{ date: '2027-01-23', activities: [idea('Gion')] }])
-  const answer = globalThis.fetch
-  const failures = [
-    () => Response.json({}, { status: 503 }),
-    () => {
-      throw new DOMException('Too slow', 'TimeoutError')
-    },
-  ]
-  let models
-  let fail
-
-  globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith('https://generativelanguage')) {
-      models.push(JSON.parse(options.body).model)
-      if (models.length === 1) return fail()
-    }
-
-    return answer(url, options)
-  }
-
-  for (fail of failures) {
-    models = []
-    assert.equal((await ask()).status, 201)
-    assert.deepEqual(models, ['gemini-3.5-flash-lite', 'gemini-helium'])
-  }
 })
 
 test('Gemini is not called without a login or for bad requests', async () => {

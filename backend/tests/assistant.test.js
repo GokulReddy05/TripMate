@@ -24,9 +24,13 @@ after(async () => {
   await api.stop()
 })
 
-// Gemini itself is replaced by a stand-in
+// The AI services are replaced by a stand-in, which only Gemini answers
 function answerWith(text, status = 200) {
   globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://api.groq.com')) {
+      return Response.json({}, { status })
+    }
+
     if (!String(url).startsWith('https://generativelanguage')) {
       return realFetch(url, options)
     }
