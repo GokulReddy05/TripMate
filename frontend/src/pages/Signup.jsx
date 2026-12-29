@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import AuthForm from '../components/auth/AuthForm'
 import AuthLayout from '../components/auth/AuthLayout'
 import GoogleButton from '../components/auth/GoogleButton'
@@ -33,6 +33,7 @@ const fields = [
 
 const Signup = () => {
   const { signUp } = useAuth()
+  const { state } = useLocation()
 
   return (
     <AuthLayout
@@ -53,6 +54,7 @@ const Signup = () => {
         Already have an account?{' '}
         <Link
           to="/login"
+          state={state}
           className="font-medium text-indigo-600 hover:text-indigo-800"
         >
           Log in

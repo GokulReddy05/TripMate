@@ -1,5 +1,5 @@
 import { CalendarDays, Heart, ListChecks, Luggage } from 'lucide-react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import tripPreview from '../../assets/images/trip-preview.png'
 import { useAuth } from '../../context/useAuth'
 import PageHeader from '../common/PageHeader'
@@ -13,9 +13,10 @@ const highlights = [
 // The shared frame of the Login and Signup pages
 const AuthLayout = ({ title, accent, description, children }) => {
   const { user, isLoading } = useAuth()
+  const from = useLocation().state?.from
 
-  // Also moves on to Home right after logging in
-  if (user) return <Navigate to="/" replace />
+  // Also moves on right after logging in, to the page that asked for it
+  if (user) return <Navigate to={from ?? '/'} replace state={from?.state} />
 
   return (
     <div className="flex min-h-screen items-center bg-slate-50">

@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import AuthForm from '../components/auth/AuthForm'
 import AuthLayout from '../components/auth/AuthLayout'
 import GoogleButton from '../components/auth/GoogleButton'
@@ -32,6 +32,7 @@ const googleErrors = {
 const Login = () => {
   const { logIn } = useAuth()
   const [searchParams] = useSearchParams()
+  const { state } = useLocation()
 
   return (
     <AuthLayout
@@ -53,6 +54,7 @@ const Login = () => {
         New to TripMate?{' '}
         <Link
           to="/signup"
+          state={state}
           className="font-medium text-indigo-600 hover:text-indigo-800"
         >
           Create an account
