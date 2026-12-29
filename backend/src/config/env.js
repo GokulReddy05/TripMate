@@ -25,11 +25,10 @@ const schema = z.object({
   // Google login is off while these are empty
   GOOGLE_CLIENT_ID: z.string().trim().default(''),
   GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
-  // AI features are off while this is empty
+  // AI features need at least one of these. With both, one covers for the
+  // other when it is busy.
   GEMINI_API_KEY: z.string().trim().default(''),
-  // Both are free. The first answers fastest; the second is the backup.
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
-  GEMINI_BACKUP_MODEL: z.string().trim().min(1).default('gemini-helium'),
+  GROQ_API_KEY: z.string().trim().default(''),
 })
 
 const result = schema.safeParse(process.env)

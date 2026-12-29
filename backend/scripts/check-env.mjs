@@ -84,27 +84,37 @@ if (urlIsOk && env.SUPABASE_PUBLISHABLE_KEY) {
   }
 }
 
-// Ask Gemini whether it accepts the key and has our model
-if (env.GEMINI_API_KEY) {
-  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+// Ask each AI service whether it accepts its key
+const aiServices = [
+  {
+    name: 'GEMINI_API_KEY',
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite',
+    getHeaders: (key) => ({ 'x-goog-api-key': key }),
+  },
+  {
+    name: 'GROQ_API_KEY',
+    url: 'https://api.groq.com/openai/v1/models/openai/gpt-oss-120b',
+    getHeaders: (key) => ({ Authorization: `Bearer ${key}` }),
+  },
+]
+
+for (const { name, url, getHeaders } of aiServices) {
+  const key = env[name]?.trim()
+
+  if (!key) {
+    console.log(`${name} is empty (optional).`)
+    continue
+  }
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}`,
-      {
-        headers: { 'x-goog-api-key': env.GEMINI_API_KEY.trim() },
-        signal: AbortSignal.timeout(10000),
-      }
-    )
-    check(
-      response.ok,
-      `Gemini did not accept GEMINI_API_KEY for ${model} (status ${response.status}).`
-    )
+    const response = await fetch(url, {
+      headers: getHeaders(key),
+      signal: AbortSignal.timeout(10000),
+    })
+    check(response.ok, `${name} was not accepted (status ${response.status}).`)
   } catch {
-    problems.push('Could not reach Gemini. Check your internet.')
+    problems.push(`Could not check ${name}. Check your internet.`)
   }
-} else {
-  console.log('AI is off: GEMINI_API_KEY is empty.')
 }
 
 if (problems.length > 0) {
