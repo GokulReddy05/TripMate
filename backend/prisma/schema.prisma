@@ -6,41 +6,39 @@ datasource db {
   provider = "postgresql"
 }
 
+// One row for each account. Supabase Auth keeps the login details, including
+// the hashed password, in auth.users under the same id. A database trigger
+// creates, updates and deletes the row here to match.
 model User {
-  id              String    @id @default(uuid(7)) @db.Uuid
+  id              String       @id @db.Uuid
   name            String
   // Always lowercase
-  email           String    @unique
-  // Empty for users who only log in with Google
-  passwordHash    String?   @map("password_hash")
-  googleId        String?   @unique @map("google_id")
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
-  homeCity        String    @default("") @map("home_city")
-  about           String    @default("")
-  travelType      String    @default("Couple") @map("travel_type")
-  timeFormat      String    @default("24h") @map("time_format")
-  favorites       String[]  @default([])
-  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  sessions        Session[]
+  email           String       @unique
+  emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz
+  avatarUrl       String?      @map("avatar_url")
+  homeCity        String       @default("") @map("home_city")
+  about           String       @default("")
+  travelType      String       @default("Couple") @map("travel_type")
+  timeFormat      String       @default("24h") @map("time_format")
+  lastLoginAt     DateTime?    @map("last_login_at") @db.Timestamptz
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  savedPlaces     SavedPlace[]
   trips           Trip[]
 
   @@map("users")
 }
 
-// One row for each device a user is logged in on
-model Session {
-  id        String   @id @default(uuid(7)) @db.Uuid
+// A destination the user tapped the heart on
+model SavedPlace {
   userId    String   @map("user_id") @db.Uuid
-  // Only a hash, so a leaked database can't be used to log in
-  tokenHash String   @unique @map("token_hash")
-  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  // The id in frontend/src/data/destinations.js
+  placeId   String   @map("place_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-  @@map("sessions")
+  @@id([userId, placeId])
+  @@map("saved_places")
 }
 
 model Trip {
