@@ -48,6 +48,7 @@ export async function deleteData(userId) {
   await prisma.$transaction([
     prisma.trip.deleteMany({ where: { userId } }),
     prisma.savedPlace.deleteMany({ where: { userId } }),
+    prisma.chatMessage.deleteMany({ where: { userId } }),
     prisma.user.update({
       where: { id: userId },
       data: {
