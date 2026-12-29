@@ -1,53 +1,42 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { startServer } from './helpers.js'
 
-process.env.NODE_ENV = 'test'
-
-const { app } = await import('../src/server.js')
-const { prisma } = await import('../src/lib/prisma.js')
-
-let server
-let baseUrl
+let api
 
 before(async () => {
-  await new Promise((resolve) => {
-    server = app.listen(0, resolve)
-  })
-  baseUrl = `http://localhost:${server.address().port}`
+  api = await startServer()
 })
 
-after(async () => {
-  server.close()
-  await prisma.$disconnect()
-})
+after(() => api.stop())
 
 test('health check reports the database as connected', async () => {
-  const res = await fetch(`${baseUrl}/api/health`)
+  const res = await api.request('GET', '/api/health')
 
   assert.equal(res.status, 200)
-  assert.deepEqual(await res.json(), { status: 'ok', database: 'connected' })
+  assert.deepEqual(res.body, { status: 'ok', database: 'connected' })
+  assert.equal(res.headers.get('x-powered-by'), null)
 })
 
 test('unknown URLs return a JSON 404', async () => {
-  const res = await fetch(`${baseUrl}/api/nope`)
+  const res = await api.request('GET', '/api/nope')
 
   assert.equal(res.status, 404)
-  assert.equal((await res.json()).error.code, 'not_found')
+  assert.equal(res.body.error.code, 'not_found')
 })
 
 test('invalid JSON returns 400', async () => {
-  const res = await fetch(`${baseUrl}/api/health`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{bad',
-  })
+  const res = await api.request('POST', '/api/auth/login', { body: '{bad' })
 
   assert.equal(res.status, 400)
-  assert.equal((await res.json()).error.code, 'invalid_json')
+  assert.equal(res.body.error.code, 'invalid_json')
 })
 
-test('responses do not reveal that the server uses Express', async () => {
-  const res = await fetch(`${baseUrl}/api/health`)
+test('changes from other websites are refused', async () => {
+  for (const origin of ['https://evil.example', 'null', null]) {
+    const res = await api.request('POST', '/api/auth/logout', { origin })
 
-  assert.equal(res.headers.get('x-powered-by'), null)
+    assert.equal(res.status, 403)
+    assert.equal(res.body.error.code, 'wrong_origin')
+  }
 })
