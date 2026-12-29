@@ -10,6 +10,7 @@ import Settings from './pages/Settings'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import NotFound from './pages/NotFound'
+import RequireLogin from './components/account/RequireLogin'
 import ScrollToTop from './components/common/ScrollToTop'
 
 const App = () => {
@@ -19,14 +20,16 @@ const App = () => {
         <ScrollToTop/>
         <Routes>
           <Route path='/' element = {<Home/>}/>
-          <Route path='/plan-trip' element ={<TripPlan/>}/>
-          <Route path='/plan-trip/:tripId' element ={<TripPlan/>}/>
-          <Route path='/trips' element ={<Trips/>}/>
-          <Route path='/trips/:tripId' element ={<TripDetails/>}/>
           <Route path='/explore' element ={<Explore/>}/>
-          <Route path='/itinerary' element ={<Itinerary/>}/>
-          <Route path='/profile' element ={<Profile/>}/>
-          <Route path='/settings' element ={<Settings/>}/>
+          <Route element ={<RequireLogin/>}>
+            <Route path='/plan-trip' element ={<TripPlan/>}/>
+            <Route path='/plan-trip/:tripId' element ={<TripPlan/>}/>
+            <Route path='/trips' element ={<Trips/>}/>
+            <Route path='/trips/:tripId' element ={<TripDetails/>}/>
+            <Route path='/itinerary' element ={<Itinerary/>}/>
+            <Route path='/profile' element ={<Profile/>}/>
+            <Route path='/settings' element ={<Settings/>}/>
+          </Route>
           <Route path='/login' element ={<Login/>}/>
           <Route path='/signup' element ={<Signup/>}/>
           <Route path='*' element ={<NotFound/>}/>
