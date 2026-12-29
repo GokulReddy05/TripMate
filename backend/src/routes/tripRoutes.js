@@ -3,6 +3,7 @@ import {
   createTrip,
   deleteTrip,
   getTrip,
+  getWeather,
   listTrips,
   updateChecklist,
   updateTrip,
@@ -27,6 +28,7 @@ tripRoutes.post('/', validate({ body: newTripSchema }), createTrip)
 tripRoutes.get('/:tripId', validate({ params }), getTrip)
 tripRoutes.put('/:tripId', validate({ params, body: tripSchema }), updateTrip)
 tripRoutes.delete('/:tripId', validate({ params }), deleteTrip)
+tripRoutes.get('/:tripId/weather', validate({ params }), getWeather)
 tripRoutes.put(
   '/:tripId/checklist',
   validate({ params, body: checklistSchema }),

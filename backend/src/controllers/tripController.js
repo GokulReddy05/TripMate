@@ -1,4 +1,5 @@
 import * as tripService from '../services/tripService.js'
+import { getTripWeather } from '../services/weatherService.js'
 
 export async function listTrips(req, res) {
   res.json({ trips: await tripService.listTrips(req.user.id) })
@@ -40,4 +41,8 @@ export async function updateChecklist(req, res) {
   )
 
   res.json({ checklist })
+}
+
+export async function getWeather(req, res) {
+  res.json({ days: await getTripWeather(req.user.id, req.params.tripId) })
 }
