@@ -2,13 +2,13 @@ import { useState } from 'react'
 import AuthField from './AuthField'
 
 // A form for the given fields: { name, label, required, ...input props }.
-// `notice` is shown above the button until the form is sent.
-const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
+// `initialError` is shown above the button until the form is sent.
+const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) => {
   const [values, setValues] = useState(() =>
     Object.fromEntries(fields.map((field) => [field.name, '']))
   )
   const [fieldErrors, setFieldErrors] = useState({})
-  const [message, setMessage] = useState(notice)
+  const [error, setError] = useState(initialError)
   const [isBusy, setIsBusy] = useState(false)
 
   function handleChange(e) {
@@ -25,7 +25,7 @@ const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
     const missing = fields.filter((field) => !values[field.name].trim())
 
     if (missing.length > 0) {
-      setMessage(null)
+      setError('')
       setFieldErrors(
         Object.fromEntries(missing.map((field) => [field.name, field.required]))
       )
@@ -33,7 +33,7 @@ const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
     }
 
     setIsBusy(true)
-    setMessage(null)
+    setError('')
     setFieldErrors({})
 
     try {
@@ -47,7 +47,7 @@ const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
 
       setFieldErrors(newErrors)
       if (Object.keys(newErrors).length === 0) {
-        setMessage({ type: 'error', text: error.message })
+        setError(error.message)
       }
     }
 
@@ -68,16 +68,12 @@ const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
         />
       ))}
 
-      {message && (
+      {error && (
         <p
-          role={message.type === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl px-4 py-3 text-sm font-medium ${
-            message.type === 'error'
-              ? 'bg-red-50 text-red-600'
-              : 'bg-emerald-100 text-emerald-700'
-          }`}
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
         >
-          {message.text}
+          {error}
         </p>
       )}
 
