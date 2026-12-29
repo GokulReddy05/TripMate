@@ -4,7 +4,10 @@ import {
   listMessages,
   sendMessage,
 } from '../services/assistantService.js'
-import { suggestItinerary } from '../services/itineraryService.js'
+import {
+  listItineraries,
+  suggestItinerary,
+} from '../services/itineraryService.js'
 
 // Lets the app hide AI buttons until AI is set up
 export function getStatus(req, res) {
@@ -12,7 +15,13 @@ export function getStatus(req, res) {
 }
 
 export async function createItinerary(req, res) {
-  res.json({ days: await suggestItinerary(req.body) })
+  const itinerary = await suggestItinerary(req.user.id, req.body)
+
+  res.status(201).json({ itinerary })
+}
+
+export async function getItineraries(req, res) {
+  res.json({ itineraries: await listItineraries(req.user.id) })
 }
 
 export async function getMessages(req, res) {

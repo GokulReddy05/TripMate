@@ -3,6 +3,7 @@ import {
   createItinerary,
   createMessage,
   deleteMessages,
+  getItineraries,
   getMessages,
   getStatus,
 } from '../controllers/aiController.js'
@@ -17,8 +18,9 @@ aiRoutes.get('/status', getStatus)
 
 aiRoutes.use(requireLogin)
 
+aiRoutes.get('/itineraries', getItineraries)
 aiRoutes.post(
-  '/itinerary',
+  '/itineraries',
   validate({ body: itineraryRequestSchema }),
   aiLimiter,
   createItinerary

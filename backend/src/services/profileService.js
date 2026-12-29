@@ -49,6 +49,7 @@ export async function deleteData(userId) {
     prisma.trip.deleteMany({ where: { userId } }),
     prisma.savedPlace.deleteMany({ where: { userId } }),
     prisma.chatMessage.deleteMany({ where: { userId } }),
+    prisma.aiItinerary.deleteMany({ where: { userId } }),
     prisma.user.update({
       where: { id: userId },
       data: {

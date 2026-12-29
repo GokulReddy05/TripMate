@@ -1,4 +1,5 @@
 import { askGemini } from '../lib/gemini.js'
+import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
 import {
   activitySchema,
@@ -6,6 +7,8 @@ import {
 } from '../schemas/tripSchemas.js'
 
 const MAX_NEW_PER_DAY = 5
+// Older answers are removed, unless a trip still uses their ideas
+const MAX_SAVED_ITINERARIES = 30
 
 const instructions = `You plan days for a travel app. The input is JSON describing a trip.
 Suggest activities for every date in "days".
@@ -55,10 +58,58 @@ const answerSchema = {
 
 const toKey = (title) => title.trim().toLowerCase()
 
-// Suggests activities to add to the days. Nothing is saved, so the user can
-// look at them first.
-export async function suggestItinerary(request) {
-  const answer = await askGemini({
+// The shape the app receives
+function toItinerary({ id, placeName, country, days, createdAt }) {
+  return { id, destination: { name: placeName, country }, days, createdAt }
+}
+
+async function saveItinerary(userId, request, days, model) {
+  const dates = days.map((day) => day.date).sort()
+
+  return prisma.$transaction(async (tx) => {
+    const itinerary = await tx.aiItinerary.create({
+      data: {
+        userId,
+        placeName: request.destination.name,
+        country: request.destination.country,
+        travelType: request.travelType,
+        wishes: request.wishes,
+        startDate: new Date(`${dates[0]}T00:00:00Z`),
+        endDate: new Date(`${dates.at(-1)}T00:00:00Z`),
+        days,
+        model,
+      },
+    })
+    const old = await tx.aiItinerary.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: MAX_SAVED_ITINERARIES,
+      select: { id: true },
+    })
+
+    await tx.aiItinerary.deleteMany({
+      where: { id: { in: old.map(({ id }) => id) }, activities: { none: {} } },
+    })
+
+    return toItinerary(itinerary)
+  })
+}
+
+// Newest first
+export async function listItineraries(userId) {
+  const itineraries = await prisma.aiItinerary.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: MAX_SAVED_ITINERARIES,
+  })
+
+  return itineraries.map(toItinerary)
+}
+
+// Suggests activities to add to the days. The answer is kept, but the trip
+// itself doesn't change until the user saves it.
+export async function suggestItinerary(userId, request) {
+  const { data: answer, model } = await askGemini({
     instructions,
     input: request,
     schema: answerSchema,
@@ -101,5 +152,5 @@ export async function suggestItinerary(request) {
     )
   }
 
-  return days
+  return saveItinerary(userId, request, days, model)
 }
