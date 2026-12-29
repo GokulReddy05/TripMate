@@ -21,6 +21,7 @@ const TripPreview = ({
   cover,
   days,
   isSaved,
+  isSaving,
   acceptHint,
   onAccept,
 }) => {
@@ -186,11 +187,15 @@ const TripPreview = ({
       <button
         type="button"
         onClick={onAccept}
-        disabled={Boolean(acceptHint)}
+        disabled={isSaving || Boolean(acceptHint)}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Check size={17} />
-        {isSaved ? 'Save & View Trip' : 'Accept Trip'}
+        {isSaving
+          ? 'Saving...'
+          : isSaved
+            ? 'Save & View Trip'
+            : 'Accept Trip'}
       </button>
 
       {acceptHint && (

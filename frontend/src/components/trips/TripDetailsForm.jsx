@@ -24,6 +24,7 @@ const TripDetailsForm = ({journeyName,setJourneyName,travelType, setTravelType, 
             <input
               type="text"
               placeholder="Amsterdam Getaway"
+              maxLength={100}
               value={journeyName}
               onChange={(e) => setJourneyName(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-4 py-3 pr-10 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-400"

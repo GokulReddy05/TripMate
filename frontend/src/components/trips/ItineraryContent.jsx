@@ -8,8 +8,8 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { useData } from '../../context/useData'
 import { activityCategories } from '../../data/activityCategories'
-import { useSettings } from '../../utils/preferences'
 import { addDays, formatDayDate, formatTime } from '../../utils/tripDates'
 
 const ItineraryContent = ({
@@ -17,7 +17,7 @@ const ItineraryContent = ({
   days,
   setDays,
 }) => {
-  const { timeFormat } = useSettings()
+  const { timeFormat } = useData().profile
 
   const [showActivityEditor, setShowActivityEditor] =
     useState(false)
@@ -498,6 +498,7 @@ const ItineraryContent = ({
                     <input
                       type="text"
                       placeholder="Activity name"
+                      maxLength={120}
                       value={activity.title}
                       onChange={(e) =>
                         setActivity({
@@ -539,6 +540,7 @@ const ItineraryContent = ({
                   <input
                     type="text"
                     placeholder="Add notes (optional)"
+                    maxLength={1000}
                     value={activity.notes}
                     onChange={(e) =>
                       setActivity({

@@ -16,25 +16,24 @@ import CoverSelector from '../components/trips/CoverSelector'
 import ItineraryBuilderForm from '../components/trips/ItineraryBuilderForm'
 import TripPreview from '../components/trips/TripPreview'
 import TripNotFound from '../components/trips/TripNotFound'
+import { useData } from '../context/useData'
 import {
   calculateTripDays,
   fitDaysToTrip,
   formatDate,
 } from '../utils/tripDates'
-import { useSettings } from '../utils/preferences'
 import { formatDestination } from '../utils/tripInfo'
-import { getTrip, saveTrip } from '../utils/tripStorage'
 
 const TripPlanner = ({ initialTrip, suggestion }) => {
   const navigate = useNavigate()
-  const settings = useSettings()
+  const { profile, saveTrip } = useData()
 
   // Trip-level state
   const [journeyName, setJourneyName] = useState(
     initialTrip?.journeyName ?? ''
   )
   const [travelType, setTravelType] = useState(
-    initialTrip?.travelType ?? settings.travelType
+    initialTrip?.travelType ?? profile.travelType
   )
   const [cover, setCover] = useState(
     initialTrip?.cover ?? suggestion?.cover ?? null
@@ -62,6 +61,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
 
   // Set after the first save, so saving again updates the same trip
   const [savedTrip, setSavedTrip] = useState(initialTrip)
+  const [isSaving, setIsSaving] = useState(false)
 
   function showError(text) {
     setMessage({ type: 'error', text })
@@ -122,10 +122,10 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
     setShowItinerary(false)
   }
 
-  // Store the trip in the browser. Returns null if it could not be saved.
-  function storeTrip() {
-    const trip = {
-      id: savedTrip?.id ?? crypto.randomUUID(),
+  // Save the trip to the account. Returns null if it could not be saved.
+  async function storeTrip() {
+    const details = {
+      id: savedTrip?.id,
       journeyName: journeyName.trim(),
       travelType,
       destination: selectedDestination,
@@ -133,22 +133,28 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
       endDate,
       cover,
       days,
-      createdAt: savedTrip?.createdAt ?? new Date().toISOString(),
     }
+
+    setIsSaving(true)
+    setMessage(null)
 
     try {
-      saveTrip(trip)
-    } catch {
-      showError('Your trip could not be saved in this browser. Please try again.')
+      const trip = await saveTrip(details)
+      setSavedTrip(trip)
+      return trip
+    } catch (error) {
+      // The first detail says exactly what to fix
+      showError(
+        `Your trip was not saved. ${error.details?.[0]?.message ?? error.message}`
+      )
       return null
+    } finally {
+      setIsSaving(false)
     }
-
-    setSavedTrip(trip)
-    return trip
   }
 
   // Save and keep planning
-  function handleSaveTrip() {
+  async function handleSaveTrip() {
     if (!selectedDestination) {
       showError('Choose a destination before saving. Use Edit Trip Details above.')
       return
@@ -159,7 +165,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
       return
     }
 
-    if (storeTrip()) {
+    if (await storeTrip()) {
       setMessage({
         type: 'success',
         text: savedTrip ? 'Your changes are saved.' : 'Your trip is saved.',
@@ -168,8 +174,8 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
   }
 
   // Accept the previewed trip and open it
-  function handleAcceptTrip() {
-    const trip = storeTrip()
+  async function handleAcceptTrip() {
+    const trip = await storeTrip()
 
     if (trip) {
       navigate(`/trips/${trip.id}`)
@@ -368,9 +374,10 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
               <button
                 type="button"
                 onClick={handleSaveTrip}
-                className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                disabled={isSaving}
+                className="disabled:opacity-60 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
               >
-                Save Trip
+                {isSaving ? 'Saving...' : 'Save Trip'}
               </button>
             </div>
           )}
@@ -390,6 +397,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
             cover={cover}
             days={days}
             isSaved={Boolean(savedTrip)}
+            isSaving={isSaving}
             acceptHint={getAcceptHint()}
             onAccept={handleAcceptTrip}
           />
@@ -407,7 +415,8 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
 const TripPlan = () => {
   const { tripId } = useParams()
   const location = useLocation()
-  const trip = tripId ? getTrip(tripId) : null
+  const { trips } = useData()
+  const trip = tripId ? trips.find((item) => item.id === tripId) : null
 
   if (tripId && !trip) {
     return <TripNotFound />
