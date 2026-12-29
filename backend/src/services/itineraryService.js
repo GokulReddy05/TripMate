@@ -1,4 +1,4 @@
-import { askGemini } from '../lib/gemini.js'
+import { askForData } from '../lib/ai.js'
 import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
 import {
@@ -46,14 +46,17 @@ const answerSchema = {
                 notes: { type: 'string' },
               },
               required: ['category', 'title', 'time', 'notes'],
+              additionalProperties: false,
             },
           },
         },
         required: ['date', 'activities'],
+        additionalProperties: false,
       },
     },
   },
   required: ['days'],
+  additionalProperties: false,
 }
 
 const toKey = (title) => title.trim().toLowerCase()
@@ -109,7 +112,7 @@ export async function listItineraries(userId) {
 // Suggests activities to add to the days. The answer is kept, but the trip
 // itself doesn't change until the user saves it.
 export async function suggestItinerary(userId, request) {
-  const { data: answer, model } = await askGemini({
+  const { data: answer, model } = await askForData({
     instructions,
     input: request,
     schema: answerSchema,

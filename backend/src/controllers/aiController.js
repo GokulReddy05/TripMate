@@ -1,4 +1,4 @@
-import { isAiReady } from '../lib/gemini.js'
+import { isAiReady } from '../lib/ai.js'
 import {
   clearMessages,
   listMessages,

@@ -1,4 +1,4 @@
-import { chatWithGemini } from '../lib/gemini.js'
+import { askForReply } from '../lib/ai.js'
 import { prisma } from '../lib/prisma.js'
 import { listTrips } from './tripService.js'
 
@@ -86,7 +86,7 @@ export async function sendMessage(userId, text) {
   ])
   const tripData = describeTrips(trips, askedAt.toISOString().slice(0, 10))
 
-  const answer = await chatWithGemini({
+  const answer = await askForReply({
     instructions: `${rules}\n\nTrip data:\n${JSON.stringify(tripData)}`,
     messages: [...history, { role: 'user', text }],
   })
