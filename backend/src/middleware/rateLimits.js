@@ -1,0 +1,39 @@
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
+import { HttpError } from './errors.js'
+
+const FIFTEEN_MINUTES = 15 * 60 * 1000
+
+// Every limit in the app is set here
+const limits = {
+  api: 100,
+  failedLogins: 5,
+}
+
+function createLimiter({ limit, message, ...options }) {
+  return rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+      next(new HttpError(429, 'too_many_requests', message))
+    },
+    ...options,
+  })
+}
+
+// All API requests, counted per IP address
+export const apiLimiter = createLimiter({
+  limit: limits.api,
+  message: 'Too many requests. Please try again in a few minutes.',
+})
+
+// Wrong passwords only, counted per IP address and email.
+// Runs after validation, so the email is always present and in lowercase.
+export const loginLimiter = createLimiter({
+  limit: limits.failedLogins,
+  message: 'Too many failed logins. Please try again in 15 minutes.',
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.body.email}`,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 401,
+})
