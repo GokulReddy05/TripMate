@@ -29,6 +29,27 @@ const googleErrors = {
   google_not_ready: "Google login isn't set up yet. Use your email instead.",
 }
 
+// The link in the confirmation email also comes back here
+function getNotice(searchParams) {
+  if (searchParams.has('code')) {
+    return {
+      type: 'success',
+      text: 'Your email is confirmed. Log in to continue.',
+    }
+  }
+
+  if (searchParams.has('error')) {
+    return {
+      type: 'error',
+      text:
+        googleErrors[searchParams.get('error')] ??
+        'That link has expired or was already used. Try logging in, or sign up again.',
+    }
+  }
+
+  return null
+}
+
 const Login = () => {
   const { logIn } = useAuth()
   const [searchParams] = useSearchParams()
@@ -41,7 +62,7 @@ const Login = () => {
     >
       <AuthForm
         fields={fields}
-        initialError={googleErrors[searchParams.get('error')]}
+        notice={getNotice(searchParams)}
         submitLabel="Log In"
         busyLabel="Logging in..."
         onSubmit={logIn}
