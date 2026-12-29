@@ -89,7 +89,8 @@ Trips made in the browser before accounts existed can be moved to an account fro
 | --- | --- | --- |
 | `frontend` | `npm run build` | Creates a production build |
 | `frontend` | `npm run lint` | Checks the code for problems |
-| `backend` | `npm test` | Runs the tests, using temporary accounts in your database |
+| `backend` | `npm run dev:test` | Runs the backend on the test database, for trying things out |
+| `backend` | `npm test` | Runs the tests in a separate `tripmate_test` database, which it creates for you |
 
 ## Project structure
 
