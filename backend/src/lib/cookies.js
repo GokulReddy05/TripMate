@@ -4,7 +4,6 @@ const ACCESS_COOKIE = 'tripmate_access'
 const REFRESH_COOKIE = 'tripmate_refresh'
 const GOOGLE_COOKIE = 'tripmate_google'
 const TEN_MINUTES = 10 * 60 * 1000
-const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000
 
 const cookieOptions = {
   httpOnly: true,
@@ -21,14 +20,18 @@ export function readLoginCookies(req) {
   }
 }
 
-export function setLoginCookies(res, session) {
-  res.cookie(ACCESS_COOKIE, session.access_token, {
+export function setAccessCookie(res, { accessToken, accessSeconds }) {
+  res.cookie(ACCESS_COOKIE, accessToken, {
     ...cookieOptions,
-    maxAge: session.expires_in * 1000,
+    maxAge: accessSeconds * 1000,
   })
-  res.cookie(REFRESH_COOKIE, session.refresh_token, {
+}
+
+export function setLoginCookies(res, session) {
+  setAccessCookie(res, session)
+  res.cookie(REFRESH_COOKIE, session.refreshToken, {
     ...cookieOptions,
-    maxAge: THIRTY_DAYS,
+    expires: session.expiresAt,
   })
 }
 
