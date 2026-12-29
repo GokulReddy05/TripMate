@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** the frontend is working. The backend, login and AI features are in progress. See the [roadmap](#roadmap).
+> **Status:** the frontend is working. Accounts and login work too. Saving trips to accounts and the AI features are in progress. See the [roadmap](#roadmap).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -16,6 +16,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
+- **Accounts:** sign up, log in and log out, with login tokens kept in HttpOnly cookies that page scripts can't read.
 - **Responsive:** works on phones, tablets and desktops.
 
 ## Screenshots
@@ -32,34 +33,54 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | --- | --- |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
-| Backend (in progress) | Node.js, Express, Prisma, Supabase |
+| Backend | Node.js, Express, Prisma, Zod |
+| Database and login | Supabase (Postgres, Auth) |
 | AI (planned) | Gemini API |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer, and a free [Supabase](https://supabase.com) project.
+
+**1. Get the code**
 
 ```bash
 git clone https://github.com/GokulReddy05/TripMate.git
-cd TripMate/frontend
+cd TripMate
+```
+
+**2. Start the backend**
+
+Copy `backend/.env.example` to `backend/.env` and fill in the values from your Supabase project. Then:
+
+```bash
+cd backend
+npm install
+npm run check-env
+npm run db:generate
+npm run db:deploy
+npm run dev
+```
+
+**3. Start the frontend** in a second terminal
+
+```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Then open the address shown in the terminal, usually http://localhost:5173.
+Then open the address shown in the terminal, usually http://localhost:5173. The frontend passes `/api` requests to the backend on port 4000.
 
-For now, trips are saved only in your browser, so no account or API key is needed.
+For now, trips are saved only in your browser, even when you are logged in.
 
 ### Other commands
 
-Run these inside `frontend`:
-
-| Command | What it does |
-| --- | --- |
-| `npm run build` | Creates a production build |
-| `npm run preview` | Serves the production build locally |
-| `npm run lint` | Checks the code for problems |
+| Folder | Command | What it does |
+| --- | --- | --- |
+| `frontend` | `npm run build` | Creates a production build |
+| `frontend` | `npm run lint` | Checks the code for problems |
+| `backend` | `npm test` | Runs the tests, using temporary accounts in your Supabase project |
 
 ## Project structure
 
@@ -71,7 +92,16 @@ TripMate/
 │       ├── data/         Destinations and categories
 │       ├── pages/        One file per page
 │       └── utils/        Dates, storage and trip logic
-├── backend/           Server setup (in progress)
+├── backend/           Express API
+│   ├── prisma/           Database schema and migrations
+│   ├── tests/
+│   └── src/
+│       ├── server.js     Starts the app and connects the routes
+│       ├── routes/       URLs
+│       ├── middleware/   Login check, rate limits, validation, errors
+│       ├── controllers/  Requests and responses
+│       ├── services/     Logic and database calls
+│       └── schemas/      Data rules
 └── docs/              Screenshots
 ```
 
@@ -80,7 +110,8 @@ TripMate/
 - [x] Trip planner, trips and itinerary
 - [x] Home page with countdown and checklist
 - [x] Explore, profile and settings
-- [ ] Backend API, database and secure login
+- [x] Backend API, database and secure login
+- [ ] Trips saved to your account
 - [ ] AI-generated itineraries and travel assistant
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
