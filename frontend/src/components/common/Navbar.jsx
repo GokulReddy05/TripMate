@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
+import { useData } from '../../context/useData'
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -21,6 +22,7 @@ const navLinks = [
 
 const Navbar = () => {
   const { user, isLoading, logOut } = useAuth()
+  const { profile } = useData()
   const navigate = useNavigate()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
@@ -116,7 +118,7 @@ const Navbar = () => {
 
             {user && (
               <span className="hidden max-w-32 truncate text-sm font-medium text-slate-700 sm:inline">
-                {user.name}
+                {profile?.name ?? user.name}
               </span>
             )}
 

@@ -4,14 +4,10 @@ import ConfirmDialog from '../components/common/ConfirmDialog'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
+import { useData } from '../context/useData'
 import { travelTypes } from '../data/travelTypes'
-import {
-  deleteAllData,
-  saveSettings,
-  useSettings,
-} from '../utils/preferences'
 import { getToday } from '../utils/tripDates'
-import { getTrips } from '../utils/tripStorage'
+import { removeBrowserData } from '../utils/browserTrips'
 
 const timeFormats = [
   { value: '24h', label: '24-hour (18:30)' },
@@ -57,21 +53,22 @@ const OptionGroup = ({ icon, title, description, options, value, onChange }) => 
 }
 
 const Settings = () => {
-  const settings = useSettings()
+  const { trips, profile, updateProfile, deleteAllData } = useData()
   const dialogRef = useRef(null)
   const [message, setMessage] = useState(null)
   const [deleteError, setDeleteError] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
 
-  const trips = getTrips()
+  async function handleChange(change) {
+    setMessage(null)
 
-  function handleChange(change) {
     try {
-      saveSettings({ ...settings, ...change })
+      await updateProfile(change)
       setMessage({ type: 'success', text: 'Your settings are saved.' })
-    } catch {
+    } catch (error) {
       setMessage({
         type: 'error',
-        text: 'Your settings could not be saved in this browser. Please try again.',
+        text: `Your settings were not saved. ${error.message}`,
       })
     }
   }
@@ -91,14 +88,20 @@ const Settings = () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  function handleDeleteAll() {
+  async function handleDeleteAll() {
+    setIsDeleting(true)
+    setDeleteError('')
+
     try {
-      deleteAllData()
-    } catch {
-      setDeleteError('Your data could not be deleted. Please try again.')
+      await deleteAllData()
+      removeBrowserData()
+    } catch (error) {
+      setDeleteError(`Something was not deleted. ${error.message}`)
+      setIsDeleting(false)
       return
     }
 
+    setIsDeleting(false)
     dialogRef.current.close()
     setMessage({ type: 'success', text: 'All your data is deleted.' })
   }
@@ -138,7 +141,7 @@ const Settings = () => {
               title="Who do you usually travel with?"
               description="Already selected when you plan a new trip."
               options={travelTypeOptions}
-              value={settings.travelType}
+              value={profile.travelType}
               onChange={(travelType) => handleChange({ travelType })}
             />
 
@@ -147,7 +150,7 @@ const Settings = () => {
               title="Time format"
               description="How activity times are shown in your itineraries."
               options={timeFormats}
-              value={settings.timeFormat}
+              value={profile.timeFormat}
               onChange={(timeFormat) => handleChange({ timeFormat })}
             />
           </section>
@@ -156,8 +159,7 @@ const Settings = () => {
             <h2 className="text-xl font-bold text-slate-900">Your data</h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Your trips, profile and saved places are stored only in this
-              browser.
+              Your trips, profile and saved places are kept in your account.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
@@ -191,10 +193,11 @@ const Settings = () => {
           title="Delete all your data?"
           cancelLabel="Keep Data"
           error={deleteError}
+          isBusy={isDeleting}
           onConfirm={handleDeleteAll}
         >
-          Your trips, profile, settings and saved places will be removed from
-          this browser. This can't be undone.
+          Your trips, saved places, profile details and settings will be
+          removed. Your account and name stay. This can't be undone.
         </ConfirmDialog>
       </main>
 

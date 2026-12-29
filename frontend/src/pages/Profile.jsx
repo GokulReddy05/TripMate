@@ -11,28 +11,22 @@ import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import DestinationCard from '../components/explore/DestinationCard'
-import { useAuth } from '../context/useAuth'
+import { useData } from '../context/useData'
+import { useFavorites } from '../context/useFavorites'
 import { destinations } from '../data/destinations'
-import { saveProfile, useFavorites, useProfile } from '../utils/preferences'
 import { calculateTripDays } from '../utils/tripDates'
 import { getTripStats } from '../utils/tripInfo'
-import { getTrips } from '../utils/tripStorage'
 
 const inputStyle =
   'mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 
 const Profile = () => {
-  const savedProfile = useProfile()
-  const { user } = useAuth()
-  const profile = {
-    ...savedProfile,
-    name: savedProfile.name || user?.name || 'Traveller',
-  }
+  const { trips, profile, updateProfile } = useData()
   const { favorites, toggleFavorite } = useFavorites()
-  const [form, setForm] = useState(savedProfile)
+  const [form, setForm] = useState(profile)
   const [message, setMessage] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const trips = getTrips()
   const countries = new Set(
     trips
       .map((trip) => trip.destination?.properties?.country)
@@ -70,7 +64,7 @@ const Profile = () => {
     setMessage(null)
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
 
     const newProfile = {
@@ -84,18 +78,20 @@ const Profile = () => {
       return
     }
 
+    setIsSaving(true)
+    setMessage(null)
+
     try {
-      saveProfile(newProfile)
-    } catch {
+      await updateProfile(newProfile)
+      setMessage({ type: 'success', text: 'Your profile is saved.' })
+    } catch (error) {
       setMessage({
         type: 'error',
-        text: 'Your profile could not be saved in this browser. Please try again.',
+        text: `Your profile was not saved. ${error.message}`,
       })
-      return
     }
 
-    setForm(newProfile)
-    setMessage({ type: 'success', text: 'Your profile is saved.' })
+    setIsSaving(false)
   }
 
   return (
@@ -172,7 +168,6 @@ const Profile = () => {
                   name="name"
                   autoComplete="name"
                   maxLength={40}
-                  placeholder={profile.name}
                   value={form.name}
                   onChange={handleChange}
                   className={inputStyle}
@@ -219,8 +214,11 @@ const Profile = () => {
             )}
 
             <div className="mt-5 flex justify-end">
-              <button className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700">
-                Save Profile
+              <button
+                disabled={isSaving}
+                className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {isSaving ? 'Saving...' : 'Save Profile'}
               </button>
             </div>
           </form>
