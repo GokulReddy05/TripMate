@@ -11,7 +11,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 ## Features
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
-- **AI itinerary:** Google Gemini fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
+- **AI itinerary:** AI fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
 - **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. The chat is kept in your account until you delete it.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
@@ -40,7 +40,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
-| AI | Gemini API with structured output, checked with Zod |
+| AI | Gemini and Groq (free models), with structured output checked with Zod |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
 ## Getting started
@@ -75,7 +75,7 @@ http://localhost:5173/api/auth/google/callback
 
 Then put its ID and secret in `backend/.env`.
 
-**AI itineraries (optional).** Create a free key in [Google AI Studio](https://aistudio.google.com/apikey) and put it in `backend/.env` as `GEMINI_API_KEY`. The AI buttons stay hidden without it. On the free tier, Google may use what is sent to improve its products, so TripMate never sends activity notes or documents.
+**AI itineraries (optional).** Create a free key in [Google AI Studio](https://aistudio.google.com/apikey) (`GEMINI_API_KEY`), in [Groq](https://console.groq.com/keys) (`GROQ_API_KEY`), or best in both, and put them in `backend/.env`. When a model is busy, the next one answers. The AI buttons stay hidden without a key. On the free tier, Google may use what is sent to improve its products, so TripMate never sends activity notes or documents.
 
 **3. Start the frontend** in a second terminal
 
