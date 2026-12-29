@@ -7,28 +7,24 @@ import {
   takeGoogleCookie,
 } from '../lib/cookies.js'
 import { HttpError } from '../middleware/errors.js'
-import { logIn, logOut, signUp } from '../services/authService.js'
 import {
-  finishGoogleLogin,
+  getAccount,
+  logIn,
+  logInWithGoogle,
+  signUp,
+} from '../services/authService.js'
+import {
+  getGoogleUser,
   isGoogleReady,
   startGoogleLogin,
 } from '../services/googleService.js'
-import { getAccount } from '../services/userService.js'
+import { endSession } from '../services/sessionService.js'
 
 export async function signup(req, res) {
-  const { user, session } = await signUp({
-    ...req.body,
-    // Already checked against the allowed addresses by checkOrigin
-    confirmUrl: `${req.get('origin')}/login`,
-  })
-
-  if (!session) {
-    res.status(202).json({ user: null, confirmEmail: true })
-    return
-  }
+  const { user, session } = await signUp(req.body)
 
   setLoginCookies(res, session)
-  res.status(201).json({ user, confirmEmail: false })
+  res.status(201).json({ user })
 }
 
 export async function login(req, res) {
@@ -39,7 +35,7 @@ export async function login(req, res) {
 }
 
 export async function logout(req, res) {
-  await logOut(readLoginCookies(req))
+  await endSession(readLoginCookies(req).refreshToken)
 
   clearLoginCookies(res)
   res.status(204).end()
@@ -65,29 +61,24 @@ function getAppOrigin(req) {
 
 // These two are opened as pages, so problems go to the login page, which
 // explains the code
-export async function googleLogin(req, res) {
+export function googleLogin(req, res) {
   const origin = getAppOrigin(req)
 
-  try {
-    if (!(await isGoogleReady())) {
-      res.redirect(`${origin}/login?error=google_not_ready`)
-      return
-    }
-
-    const { url, secrets } = await startGoogleLogin(origin)
-
-    setGoogleCookie(res, secrets)
-    res.redirect(url)
-  } catch (error) {
-    console.error('Google login could not start:', error.message)
-    res.redirect(`${origin}/login?error=google_failed`)
+  if (!isGoogleReady) {
+    res.redirect(`${origin}/login?error=google_not_ready`)
+    return
   }
+
+  const { url, secrets } = startGoogleLogin(origin)
+
+  setGoogleCookie(res, secrets)
+  res.redirect(url)
 }
 
 export async function googleCallback(req, res) {
   const origin = getAppOrigin(req)
   const secrets = takeGoogleCookie(req, res)
-  const { code, error } = req.query
+  const { code, state, error } = req.query
 
   if (error === 'access_denied') {
     res.redirect(`${origin}/login?error=google_cancelled`)
@@ -95,11 +86,14 @@ export async function googleCallback(req, res) {
   }
 
   try {
-    if (typeof code !== 'string' || !secrets) {
-      throw new Error('This login was not started in this browser')
+    if (typeof code !== 'string' || !secrets?.state || state !== secrets.state) {
+      throw new Error('The answer does not match a login we started')
     }
 
-    setLoginCookies(res, await finishGoogleLogin({ code, secrets }))
+    const googleUser = await getGoogleUser({ code, secrets, origin })
+    const { session } = await logInWithGoogle(googleUser)
+
+    setLoginCookies(res, session)
     res.redirect(origin)
   } catch (error) {
     console.error('Google login failed:', error.message)
