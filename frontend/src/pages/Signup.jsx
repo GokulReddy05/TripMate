@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import { MailCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AuthForm from '../components/auth/AuthForm'
 import AuthLayout from '../components/auth/AuthLayout'
@@ -35,40 +33,6 @@ const fields = [
 
 const Signup = () => {
   const { signUp } = useAuth()
-  const [sentTo, setSentTo] = useState('')
-
-  async function handleSubmit(values) {
-    const mustConfirm = await signUp(values)
-
-    if (mustConfirm) setSentTo(values.email.trim())
-  }
-
-  if (sentTo) {
-    return (
-      <AuthLayout
-        title="Check"
-        accent="Your Email"
-        description="One last step before your first journey."
-      >
-        <div role="status" className="mt-6 rounded-2xl bg-indigo-50 px-5 py-6">
-          <MailCheck size={28} className="text-indigo-600" />
-
-          <p className="mt-3 break-words text-sm leading-6 text-slate-700">
-            If <span className="font-semibold">{sentTo}</span> is new to
-            TripMate, we sent it a link. Open it to confirm your email, then log
-            in. If you can&apos;t find it, check your spam folder.
-          </p>
-        </div>
-
-        <Link
-          to="/login"
-          className="mt-6 block rounded-xl bg-indigo-600 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-indigo-700"
-        >
-          Go to Log In
-        </Link>
-      </AuthLayout>
-    )
-  }
 
   return (
     <AuthLayout
@@ -80,7 +44,7 @@ const Signup = () => {
         fields={fields}
         submitLabel="Create Account"
         busyLabel="Creating your account..."
-        onSubmit={handleSubmit}
+        onSubmit={signUp}
       />
 
       <GoogleButton />
