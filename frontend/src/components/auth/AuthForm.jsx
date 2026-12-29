@@ -2,13 +2,13 @@ import { useState } from 'react'
 import AuthField from './AuthField'
 
 // A form for the given fields: { name, label, required, ...input props }.
-// `initialError` is shown above the button until the form is sent.
-const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) => {
+// `notice` is shown above the button until the form is sent.
+const AuthForm = ({ fields, notice, submitLabel, busyLabel, onSubmit }) => {
   const [values, setValues] = useState(() =>
     Object.fromEntries(fields.map((field) => [field.name, '']))
   )
   const [fieldErrors, setFieldErrors] = useState({})
-  const [error, setError] = useState(initialError)
+  const [message, setMessage] = useState(notice)
   const [isBusy, setIsBusy] = useState(false)
 
   function handleChange(e) {
@@ -25,7 +25,7 @@ const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) =>
     const missing = fields.filter((field) => !values[field.name].trim())
 
     if (missing.length > 0) {
-      setError('')
+      setMessage(null)
       setFieldErrors(
         Object.fromEntries(missing.map((field) => [field.name, field.required]))
       )
@@ -33,7 +33,7 @@ const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) =>
     }
 
     setIsBusy(true)
-    setError('')
+    setMessage(null)
     setFieldErrors({})
 
     try {
@@ -47,7 +47,7 @@ const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) =>
 
       setFieldErrors(newErrors)
       if (Object.keys(newErrors).length === 0) {
-        setError(error.message)
+        setMessage({ type: 'error', text: error.message })
       }
     }
 
@@ -68,12 +68,16 @@ const AuthForm = ({ fields, initialError, submitLabel, busyLabel, onSubmit }) =>
         />
       ))}
 
-      {error && (
+      {message && (
         <p
-          role="alert"
-          className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+          role={message.type === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl px-4 py-3 text-sm font-medium ${
+            message.type === 'error'
+              ? 'bg-red-50 text-red-600'
+              : 'bg-emerald-100 text-emerald-700'
+          }`}
         >
-          {error}
+          {message.text}
         </p>
       )}
 
