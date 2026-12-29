@@ -1,0 +1,35 @@
+import Home from './pages/Home'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import TripPlan from './pages/TripPlan'
+import Trips from './pages/Trips'
+import TripDetails from './pages/TripDetails'
+import Explore from './pages/Explore'
+import Itinerary from './pages/Itinerary'
+import Profile from './pages/Profile'
+import Settings from './pages/Settings'
+import NotFound from './pages/NotFound'
+import ScrollToTop from './components/common/ScrollToTop'
+
+const App = () => {
+  return (
+    <div className='min-h-screen bg-slate-100 overflow-x-hidden max-w-8xl'>
+      <BrowserRouter>
+        <ScrollToTop/>
+        <Routes>
+          <Route path='/' element = {<Home/>}/>
+          <Route path='/plan-trip' element ={<TripPlan/>}/>
+          <Route path='/plan-trip/:tripId' element ={<TripPlan/>}/>
+          <Route path='/trips' element ={<Trips/>}/>
+          <Route path='/trips/:tripId' element ={<TripDetails/>}/>
+          <Route path='/explore' element ={<Explore/>}/>
+          <Route path='/itinerary' element ={<Itinerary/>}/>
+          <Route path='/profile' element ={<Profile/>}/>
+          <Route path='/settings' element ={<Settings/>}/>
+          <Route path='*' element ={<NotFound/>}/>
+        </Routes>
+      </BrowserRouter>
+    </div>
+  )
+}
+
+export default App

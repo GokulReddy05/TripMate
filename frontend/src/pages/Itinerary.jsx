@@ -1,0 +1,207 @@
+import { CalendarDays, MapPin, Pencil, Plus } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import Footer from '../components/common/Footer'
+import Navbar from '../components/common/Navbar'
+import PageHeader from '../components/common/PageHeader'
+import ActivityItem from '../components/trips/ActivityItem'
+import TripStatusBadge from '../components/trips/TripStatusBadge'
+import {
+  addDays,
+  calculateTripDays,
+  formatDate,
+  formatDayDate,
+  getToday,
+} from '../utils/tripDates'
+import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
+import { getTrips } from '../utils/tripStorage'
+
+// Activities without a time go last
+function sortByTime(activities) {
+  return [...activities].sort((a, b) =>
+    (a.time || '99:99').localeCompare(b.time || '99:99')
+  )
+}
+
+const Itinerary = () => {
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const trips = sortTrips(getTrips())
+  const trip =
+    trips.find((item) => item.id === searchParams.get('trip')) ??
+    getNextTrip(trips) ??
+    trips[0]
+
+  const today = getToday()
+
+  // Every date of the trip, including days not added to the itinerary yet
+  const tripDates = trip
+    ? Array.from(
+        { length: calculateTripDays(trip.startDate, trip.endDate) },
+        (_, index) => addDays(trip.startDate, index)
+      )
+    : []
+
+  // The chosen day, or today during the trip, or else the first day
+  const selectedDate =
+    [searchParams.get('date'), today].find((date) =>
+      tripDates.includes(date)
+    ) ?? tripDates[0]
+
+  const activities = sortByTime(
+    trip?.days.find((day) => day.date === selectedDate)?.activities ?? []
+  )
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Navbar />
+
+      <main className="mx-4 my-8 sm:mx-6 lg:mx-10">
+        <PageHeader
+          title="Your"
+          accent="Itinerary"
+          description="See what's planned, one day at a time."
+        />
+
+        {!trip ? (
+          <section className="mt-6 rounded-3xl bg-white px-6 py-12 text-center shadow-sm">
+            <CalendarDays size={40} className="mx-auto text-indigo-600" />
+
+            <h2 className="mt-4 text-xl font-bold text-slate-900">
+              Nothing planned yet
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Plan a trip and its daily schedule will show up here.
+            </p>
+
+            <Link
+              to="/plan-trip"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              <Plus size={18} />
+              Plan your first trip
+            </Link>
+          </section>
+        ) : (
+          <>
+            {/* Trip */}
+            <section className="mt-6 flex flex-col gap-4 rounded-3xl bg-white px-6 py-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <div className="flex items-center gap-3">
+                  <h2 className="caveat min-w-0 break-words text-3xl font-semibold text-slate-900">
+                    {trip.journeyName}
+                  </h2>
+
+                  <TripStatusBadge trip={trip} />
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+                  <p className="flex items-center gap-2">
+                    <MapPin size={16} className="shrink-0 text-indigo-600" />
+                    {formatDestination(trip.destination)}
+                  </p>
+
+                  <p className="flex items-center gap-2">
+                    <CalendarDays
+                      size={16}
+                      className="shrink-0 text-indigo-600"
+                    />
+                    {formatDate(trip.startDate)} - {formatDate(trip.endDate)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
+                {trips.length > 1 && (
+                  <select
+                    aria-label="Choose a trip"
+                    value={trip.id}
+                    onChange={(e) =>
+                      setSearchParams({ trip: e.target.value })
+                    }
+                    className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-400 sm:max-w-60"
+                  >
+                    {trips.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.journeyName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <Link
+                  to={`/plan-trip/${trip.id}`}
+                  className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                >
+                  <Pencil size={16} />
+                  Edit Itinerary
+                </Link>
+              </div>
+            </section>
+
+            {/* Days */}
+            <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+              {tripDates.map((date, index) => {
+                const isSelected = date === selectedDate
+
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    onClick={() =>
+                      setSearchParams({ trip: trip.id, date })
+                    }
+                    aria-pressed={isSelected}
+                    className={`shrink-0 rounded-2xl border px-5 py-3 text-center transition ${
+                      isSelected
+                        ? 'border-indigo-400 bg-indigo-50 text-indigo-600'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200'
+                    }`}
+                  >
+                    <span className="block text-sm font-bold">
+                      {date === today ? 'Today' : `Day ${index + 1}`}
+                    </span>
+
+                    <span className="mt-0.5 block text-xs">
+                      {formatDayDate(date)}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Selected day */}
+            <section className="mt-2 rounded-3xl bg-white px-6 py-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-slate-900">
+                  Day {tripDates.indexOf(selectedDate) + 1}
+                </h2>
+
+                <p className="text-xs font-medium text-slate-600">
+                  {activities.length}{' '}
+                  {activities.length === 1 ? 'Activity' : 'Activities'}
+                </p>
+              </div>
+
+              <div className="mt-2">
+                {activities.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-slate-500">
+                    Nothing planned for this day yet.
+                  </p>
+                ) : (
+                  activities.map((activity) => (
+                    <ActivityItem key={activity.id} activity={activity} />
+                  ))
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  )
+}
+
+export default Itinerary

@@ -1,0 +1,79 @@
+// Checks backend/.env without ever printing a secret.
+// Run from the project folder: node backend/scripts/check-env.mjs
+import { fileURLToPath } from 'node:url'
+
+process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)))
+
+const env = process.env
+const problems = []
+
+function check(isOk, message) {
+  if (!isOk) problems.push(message)
+}
+
+function checkDatabaseUrl(name, port) {
+  const value = env[name]
+
+  if (!value) {
+    problems.push(`${name} is empty.`)
+    return
+  }
+
+  check(
+    !/\[?YOUR-PASSWORD\]?/i.test(value),
+    `${name} still has the [YOUR-PASSWORD] placeholder.`
+  )
+
+  try {
+    const url = new URL(value)
+    check(/^postgres(ql)?:$/.test(url.protocol), `${name} should start with postgresql://`)
+    check(url.port === port, `${name} should use port ${port}.`)
+    check(url.password, `${name} has no password in it.`)
+  } catch {
+    problems.push(
+      `${name} can't be read. If your password has symbols like @ # / ? they must be URL-encoded.`
+    )
+  }
+}
+
+const urlIsOk = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_URL)
+
+check(urlIsOk, 'SUPABASE_URL should look like https://abcdefgh.supabase.co')
+check(env.SUPABASE_PUBLISHABLE_KEY, 'SUPABASE_PUBLISHABLE_KEY is empty.')
+check(env.SUPABASE_SECRET_KEY, 'SUPABASE_SECRET_KEY is empty.')
+check(
+  !env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_secret_'),
+  'SUPABASE_PUBLISHABLE_KEY contains the secret key. Swap the two keys.'
+)
+check(
+  !env.SUPABASE_SECRET_KEY?.startsWith('sb_publishable_'),
+  'SUPABASE_SECRET_KEY contains the publishable key. Swap the two keys.'
+)
+checkDatabaseUrl('DATABASE_URL', '6543')
+checkDatabaseUrl('DIRECT_URL', '5432')
+
+// Ask Supabase whether it accepts the publishable key
+if (urlIsOk && env.SUPABASE_PUBLISHABLE_KEY) {
+  try {
+    const response = await fetch(
+      new URL('/auth/v1/settings', env.SUPABASE_URL),
+      {
+        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY },
+        signal: AbortSignal.timeout(10000),
+      }
+    )
+    check(
+      response.ok,
+      `Supabase did not accept the publishable key (status ${response.status}).`
+    )
+  } catch {
+    problems.push('Could not reach Supabase. Check SUPABASE_URL and your internet.')
+  }
+}
+
+if (problems.length > 0) {
+  console.log(`Not ready yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`)
+  process.exitCode = 1
+} else {
+  console.log('Everything in backend/.env looks right.')
+}
