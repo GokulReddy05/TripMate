@@ -56,12 +56,13 @@ function toTrip(trip) {
       id: day.id,
       date: toText(day.date),
       activities: day.activities.map(
-        ({ id, category, title, time, notes }) => ({
+        ({ id, category, title, time, notes, aiItineraryId }) => ({
           id,
           category,
           title,
           time,
           notes,
+          aiItineraryId,
         })
       ),
     })),
@@ -85,9 +86,21 @@ function toColumns({ destination, startDate, endDate, ...trip }) {
   }
 }
 
-// Two inserts in total, however many days and activities there are
-async function addDays(tx, tripId, days) {
+// Two inserts and one lookup in total, however many days and activities there are
+async function addDays(tx, userId, tripId, days) {
   const newDays = days.map((day) => ({ ...day, id: randomUUID() }))
+  const aiIds = days
+    .flatMap((day) => day.activities.map((activity) => activity.aiItineraryId))
+    .filter(Boolean)
+  // Only the user's own AI answers can be linked. Others count as no link.
+  const found =
+    aiIds.length > 0
+      ? await tx.aiItinerary.findMany({
+          where: { id: { in: [...new Set(aiIds)] }, userId },
+          select: { id: true },
+        })
+      : []
+  const ownAiIds = new Set(found.map(({ id }) => id))
 
   await tx.day.createMany({
     data: newDays.map(({ id, date }) => ({ id, tripId, date: toDate(date) })),
@@ -96,6 +109,9 @@ async function addDays(tx, tripId, days) {
     data: newDays.flatMap((day) =>
       day.activities.map((activity, position) => ({
         ...activity,
+        aiItineraryId: ownAiIds.has(activity.aiItineraryId)
+          ? activity.aiItineraryId
+          : null,
         dayId: day.id,
         position,
       }))
@@ -161,7 +177,7 @@ export async function createTrip(userId, trip) {
       data: { ...toColumns(trip), userId },
     })
 
-    await addDays(tx, id, trip.days)
+    await addDays(tx, userId, id, trip.days)
     await addChecklist(tx, id, trip.checklist ?? FIRST_CHECKLIST)
 
     return toTrip(
@@ -177,7 +193,7 @@ export async function updateTrip(userId, tripId, trip) {
 
     await tx.trip.update({ where: { id: tripId }, data: toColumns(trip) })
     await tx.day.deleteMany({ where: { tripId } })
-    await addDays(tx, tripId, trip.days)
+    await addDays(tx, userId, tripId, trip.days)
 
     return toTrip(
       await tx.trip.findUniqueOrThrow({

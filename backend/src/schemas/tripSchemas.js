@@ -26,9 +26,14 @@ export const activitySchema = z.strictObject({
   notes: z.string().trim().max(1000).default(''),
 })
 
+// An activity in a trip also remembers which AI answer it came from, if any
+const tripActivitySchema = activitySchema.extend({
+  aiItineraryId: z.uuid().nullable().default(null),
+})
+
 const daySchema = z.strictObject({
   date: z.iso.date(),
-  activities: z.array(activitySchema).max(MAX_ACTIVITIES_PER_DAY),
+  activities: z.array(tripActivitySchema).max(MAX_ACTIVITIES_PER_DAY),
 })
 
 export const tripSchema = z
