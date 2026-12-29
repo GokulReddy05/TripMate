@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import {
   getMe,
+  googleCallback,
+  googleLogin,
   login,
   logout,
   signup,
@@ -21,3 +23,5 @@ authRoutes.post(
 authRoutes.post('/login', validate({ body: loginSchema }), loginLimiter, login)
 authRoutes.post('/logout', logout)
 authRoutes.get('/me', requireLogin, getMe)
+authRoutes.get('/google', googleLogin)
+authRoutes.get('/google/callback', googleCallback)

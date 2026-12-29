@@ -1,37 +1,38 @@
-import { createAuthClient } from '../lib/supabase.js'
+import { hashPassword, isPasswordCorrect } from '../lib/passwords.js'
+import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
-import { getOrCreateProfile } from './profileService.js'
-import { renewSession, throwIfUnavailable } from './tokenService.js'
+import { startSession } from './sessionService.js'
+
+const MAX_NAME_LENGTH = 40
 
 // What the app may know about the logged-in user
-export async function getAccount({ id, email, name }) {
-  const profile = await getOrCreateProfile({ id, email, name })
-
-  return { id, email, name: profile.name }
+function toAccount({ id, name, email }) {
+  return { id, name, email }
 }
 
-function getAccountFromSession({ user }) {
-  return getAccount({
-    id: user.id,
-    email: user.email,
-    name: user.user_metadata?.name,
-  })
+async function logInAs(user) {
+  return { user: toAccount(user), session: await startSession(user.id) }
 }
 
-function invalidField(field, message) {
-  return new HttpError(400, 'invalid_data', message, [{ field, message }])
+// Returns null if the account no longer exists
+export async function getAccount(userId) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+
+  return user && toAccount(user)
 }
 
-// The session is null when the user must confirm their email first
-export async function signUp({ name, email, password, confirmUrl }) {
-  const { data, error } = await createAuthClient().auth.signUp({
-    email,
-    password,
-    options: { data: { name }, emailRedirectTo: confirmUrl },
-  })
+export async function signUp({ name, email, password }) {
+  const passwordHash = await hashPassword(password)
 
-  if (error) {
-    if (['user_already_exists', 'email_exists'].includes(error.code)) {
+  try {
+    const user = await prisma.user.create({
+      data: { name, email, passwordHash },
+    })
+
+    return await logInAs(user)
+  } catch (error) {
+    // The database refused a second account with this email
+    if (error.code === 'P2002') {
       throw new HttpError(
         409,
         'email_taken',
@@ -39,82 +40,62 @@ export async function signUp({ name, email, password, confirmUrl }) {
       )
     }
 
-    if (error.code === 'over_email_send_rate_limit') {
-      throw new HttpError(
-        503,
-        'email_limit',
-        "We can't send more confirmation emails right now. Please try again in an hour."
-      )
-    }
-
-    if (error.code === 'weak_password') {
-      throw invalidField('password', 'Choose a stronger password.')
-    }
-
-    if (
-      ['email_address_invalid', 'email_address_not_authorized'].includes(
-        error.code
-      )
-    ) {
-      throw invalidField('email', "This email address can't be used.")
-    }
-
-    throwIfUnavailable(error)
     throw error
-  }
-
-  if (!data.session) return { session: null, user: null }
-
-  return {
-    session: data.session,
-    user: await getAccountFromSession(data.session),
   }
 }
 
 export async function logIn({ email, password }) {
-  const { data, error } = await createAuthClient().auth.signInWithPassword({
-    email,
-    password,
+  const user = await prisma.user.findUnique({
+    where: { email },
+    omit: { passwordHash: false },
   })
 
-  if (error) {
-    if (error.code === 'invalid_credentials') {
-      throw new HttpError(401, 'wrong_login', 'Wrong email or password.')
-    }
-
-    if (error.code === 'email_not_confirmed') {
-      throw new HttpError(
-        403,
-        'email_not_confirmed',
-        'Confirm your email first, using the link we sent you.'
-      )
-    }
-
-    throwIfUnavailable(error)
-    throw error
+  if (!(await isPasswordCorrect(password, user?.passwordHash))) {
+    throw new HttpError(401, 'wrong_login', 'Wrong email or password.')
   }
 
-  return {
-    session: data.session,
-    user: await getAccountFromSession(data.session),
-  }
+  return logInAs(user)
 }
 
-// Ends this login at Supabase, so its refresh token stops working. Never
-// throws, because the user must be able to log out during an outage.
-export async function logOut({ accessToken, refreshToken }) {
-  try {
-    const { admin } = createAuthClient().auth
-    const { error } = accessToken
-      ? await admin.signOut(accessToken, 'local')
-      : { error: true }
+// Adds Google login to an account that has the same email
+async function linkGoogle(user, googleId) {
+  const data = { googleId }
 
-    if (!error) return
-
-    // The access token had expired, so get a new one to log out with
-    const session = await renewSession(refreshToken)
-    if (session) await admin.signOut(session.access_token, 'local')
-  } catch (error) {
-    console.error('Supabase logout failed:', error.name)
+  if (!user.emailVerifiedAt) {
+    // Anyone could have signed up with this email. Google has now proved who
+    // owns it, so remove the old password and log out other devices.
+    data.emailVerifiedAt = new Date()
+    data.passwordHash = null
+    data.sessions = { deleteMany: {} }
   }
+
+  return prisma.user.update({ where: { id: user.id }, data })
+}
+
+export async function logInWithGoogle({ googleId, email, name }) {
+  let user = await prisma.user.findUnique({ where: { googleId } })
+
+  if (!user) {
+    const sameEmail = await prisma.user.findUnique({ where: { email } })
+
+    if (sameEmail?.googleId) {
+      throw new Error('This email belongs to a different Google account')
+    }
+
+    user = sameEmail
+      ? await linkGoogle(sameEmail, googleId)
+      : await prisma.user.create({
+          data: {
+            name: (name?.trim() || email.split('@')[0]).slice(
+              0,
+              MAX_NAME_LENGTH
+            ),
+            email,
+            googleId,
+            emailVerifiedAt: new Date(),
+          },
+        })
+  }
+
+  return logInAs(user)
 }
