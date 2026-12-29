@@ -8,6 +8,7 @@ const limits = {
   api: 300,
   failedLogins: 5,
   signups: 10,
+  ai: 10,
 }
 
 function createLimiter({ limit, message, ...options }) {
@@ -43,4 +44,12 @@ export const loginLimiter = createLimiter({
   keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.body.email}`,
   skipSuccessfulRequests: true,
   requestWasSuccessful: (req, res) => res.statusCode !== 401,
+})
+
+// Counted per user, so one person can't use up the free AI limit.
+// Runs after the login check.
+export const aiLimiter = createLimiter({
+  limit: limits.ai,
+  message: "You've used the AI a lot. Please try again in 15 minutes.",
+  keyGenerator: (req) => req.user.id,
 })
