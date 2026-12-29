@@ -6,20 +6,41 @@ datasource db {
   provider = "postgresql"
 }
 
-// id is the user's id in Supabase Auth
-model Profile {
-  id         String   @id @db.Uuid
-  name       String
-  homeCity   String   @default("") @map("home_city")
-  about      String   @default("")
-  travelType String   @default("Couple") @map("travel_type")
-  timeFormat String   @default("24h") @map("time_format")
-  favorites  String[] @default([])
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  trips      Trip[]
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  // Always lowercase
+  email           String    @unique
+  // Empty for users who only log in with Google
+  passwordHash    String?   @map("password_hash")
+  googleId        String?   @unique @map("google_id")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
+  homeCity        String    @default("") @map("home_city")
+  about           String    @default("")
+  travelType      String    @default("Couple") @map("travel_type")
+  timeFormat      String    @default("24h") @map("time_format")
+  favorites       String[]  @default([])
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  sessions        Session[]
+  trips           Trip[]
 
-  @@map("profiles")
+  @@map("users")
+}
+
+// One row for each device a user is logged in on
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // Only a hash, so a leaked database can't be used to log in
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
 }
 
 model Trip {
@@ -36,7 +57,7 @@ model Trip {
   cover       String?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  user        Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   days        Day[]
 
   @@index([userId, startDate])
