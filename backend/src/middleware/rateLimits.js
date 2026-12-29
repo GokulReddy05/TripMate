@@ -5,7 +5,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000
 
 // Every limit in the app is set here
 const limits = {
-  api: 100,
+  api: 300,
   failedLogins: 5,
   signups: 10,
 }

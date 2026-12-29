@@ -44,8 +44,8 @@ test('the sixth failed login is blocked for that email only', async () => {
   assert.equal(await login('b@example.com', 'right'), 200)
 })
 
-test('the 101st API request is blocked with a time to retry', async () => {
-  for (let i = 0; i < 100; i++) {
+test('the 301st API request is blocked with a time to retry', async () => {
+  for (let i = 0; i < 300; i++) {
     assert.equal((await api.request('GET', '/api/nope')).status, 404)
   }
 
