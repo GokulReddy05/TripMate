@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react'
 import { useData } from '../../context/useData'
 import { activityCategories } from '../../data/activityCategories'
 import { formatTime } from '../../utils/tripDates'
+import AiLabel from './AiLabel'
 
 const ActivityItem = ({ activity }) => {
   const { timeFormat } = useData().profile
@@ -30,6 +31,8 @@ const ActivityItem = ({ activity }) => {
           {[activity.category, activity.notes].filter(Boolean).join(' • ')}
         </p>
       </div>
+
+      {activity.aiItineraryId && <AiLabel />}
     </div>
   )
 }

@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useData } from '../../context/useData'
 import { activityCategories } from '../../data/activityCategories'
 import { addDays, formatDayDate, formatTime } from '../../utils/tripDates'
+import AiLabel from './AiLabel'
 
 const ItineraryContent = ({
   tripDays,
@@ -366,6 +367,8 @@ const ItineraryContent = ({
                         </div>
 
                       </div>
+
+                      {tripActivity.aiItineraryId && <AiLabel />}
 
                       {/* Actions */}
                       <div className="ml-3 flex items-center gap-2">
