@@ -24,6 +24,10 @@ const TripPreview = ({
   isSaving,
   acceptHint,
   onAccept,
+  wishes,
+  setWishes,
+  onImprove,
+  isImproving,
 }) => {
   const stats = getTripStats(days)
 
@@ -204,7 +208,8 @@ const TripPreview = ({
         </p>
       )}
 
-      {/* AI Generation Button*/}
+      {/* AI ideas, once AI is set up */}
+      {onImprove && (
         <div className='flex flex-col items-start w-full rounded-2xl bg-indigo-50 px-5 py-4 mt-4'>
             <div>
                 <div className='flex items-center gap-2'>
@@ -216,13 +221,31 @@ const TripPreview = ({
                   </h1>
                 </div>
                 <p className='text-xs text-slate-400'>
-                    Let our AI assistant craft the perfect itinerary for you.
+                    Let AI fill your empty days. Your own plans stay as they are.
                 </p>
             </div>
-            <button className='text-indigo-600 text-sm font-semibold mt-2 cursor-pointer'>
-               Improve with AI
+            <input
+              aria-label='What do you enjoy?'
+              placeholder='What do you enjoy? (optional)'
+              maxLength={300}
+              value={wishes}
+              onChange={(e) => setWishes(e.target.value)}
+              className='mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-400'
+            />
+            <button
+              type='button'
+              onClick={onImprove}
+              disabled={isImproving}
+              className='text-indigo-600 text-sm font-semibold mt-3 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60'
+            >
+               {isImproving ? 'Finding ideas...' : 'Improve with AI'}
             </button>
+            <p className='mt-2 text-xs text-slate-400'>
+              Sends your destination, dates, travel type, activity names and
+              this note to Google Gemini. Never your notes or documents.
+            </p>
         </div>
+      )}
     </section>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   Image,
@@ -16,13 +16,19 @@ import CoverSelector from '../components/trips/CoverSelector'
 import ItineraryBuilderForm from '../components/trips/ItineraryBuilderForm'
 import TripPreview from '../components/trips/TripPreview'
 import TripNotFound from '../components/trips/TripNotFound'
+import { fetchIdeas, fetchIsAiReady } from '../api/ai'
 import { useData } from '../context/useData'
 import {
+  addMissingDays,
   calculateTripDays,
   fitDaysToTrip,
   formatDate,
+  sortByTime,
 } from '../utils/tripDates'
 import { formatDestination } from '../utils/tripInfo'
+
+// Same limit as the backend
+const MAX_TRIP_DAYS = 90
 
 const TripPlanner = ({ initialTrip, suggestion }) => {
   const navigate = useNavigate()
@@ -56,12 +62,37 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
   // Itinerary state
   const [days, setDays] = useState(initialTrip?.days ?? [])
 
-  // Feedback shown under the itinerary: { type: 'error' | 'success', text }
+  // Feedback shown under the itinerary: { type: 'error' | 'success', text },
+  // and undoIds when AI activities can be taken out again
   const [message, setMessage] = useState(null)
 
   // Set after the first save, so saving again updates the same trip
   const [savedTrip, setSavedTrip] = useState(initialTrip)
   const [isSaving, setIsSaving] = useState(false)
+
+  // AI ideas
+  const [isAiReady, setIsAiReady] = useState(false)
+  const [isImproving, setIsImproving] = useState(false)
+  const [wishes, setWishes] = useState('')
+  const messageRef = useRef(null)
+
+  useEffect(() => {
+    fetchIsAiReady()
+      .then(setIsAiReady)
+      .catch(() => {
+        // The AI buttons stay hidden
+      })
+  }, [])
+
+  // The AI button can be far from the message, mostly on phones
+  useEffect(() => {
+    if (message?.scrollTo) {
+      messageRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      })
+    }
+  }, [message])
 
   function showError(text) {
     setMessage({ type: 'error', text })
@@ -72,16 +103,21 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
     endDate
   )
 
-  // First Add Day button
-  function handleStartItinerary() {
+  // Opens the itinerary and returns its days, or null if the dates need fixing
+  function openItinerary() {
     if (!startDate || !endDate) {
       showError('Choose your start and end dates first.')
-      return
+      return null
     }
 
     if (tripDays <= 0) {
       showError('Your end date must be on or after your start date.')
-      return
+      return null
+    }
+
+    if (tripDays > MAX_TRIP_DAYS) {
+      showError(`Trips can be up to ${MAX_TRIP_DAYS} days long.`)
+      return null
     }
 
     // Days that no longer fit after the trip was shortened
@@ -95,25 +131,101 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
         `Your trip is now ${tripDays} day(s) long. Remove the extra days and their ${lostActivities} activities?`
       )
     ) {
+      return null
+    }
+
+    const newDays =
+      days.length === 0
+        ? addMissingDays([], startDate, 1)
+        : fitDaysToTrip(days, startDate, tripDays)
+
+    setMessage(null)
+    setDays(newDays)
+    setShowItinerary(true)
+
+    return newDays
+  }
+
+  // Adds AI ideas around what is already planned. Nothing is saved yet.
+  async function handleImprove() {
+    if (!selectedDestination) {
+      setMessage({
+        type: 'error',
+        text: 'Choose a destination first, so the AI knows where you are going.',
+        scrollTo: true,
+      })
       return
     }
 
-    setMessage(null)
+    const openedDays = openItinerary()
 
-    if (days.length === 0) {
-      setDays([
-        {
-          id: crypto.randomUUID(),
-          day: 1,
-          date: startDate,
-          activities: [],
-        },
-      ])
-    } else {
-      setDays(fitDaysToTrip(days, startDate, tripDays))
+    if (!openedDays) return
+
+    const allDays = addMissingDays(openedDays, startDate, tripDays)
+
+    setDays(allDays)
+    setIsImproving(true)
+    setMessage({
+      type: 'success',
+      text: 'Finding ideas for your days. This can take up to a minute.',
+      scrollTo: true,
+    })
+
+    try {
+      const ideas = await fetchIdeas({
+        destination: selectedDestination,
+        travelType,
+        wishes,
+        days: allDays,
+      })
+      const newActivities = new Map(
+        ideas.map(({ date, activities }) => [
+          date,
+          activities.map((activity) => ({
+            ...activity,
+            id: crypto.randomUUID(),
+          })),
+        ])
+      )
+      const undoIds = [...newActivities.values()].flat().map(({ id }) => id)
+
+      setDays((current) =>
+        current.map((day) =>
+          newActivities.get(day.date)?.length
+            ? {
+                ...day,
+                activities: sortByTime([
+                  ...day.activities,
+                  ...newActivities.get(day.date),
+                ]),
+              }
+            : day
+        )
+      )
+      setMessage({
+        type: 'success',
+        text: `Added ${undoIds.length} AI ${undoIds.length === 1 ? 'idea' : 'ideas'}. AI can be wrong, so check places and opening hours before you go. Save your trip to keep them.`,
+        undoIds,
+        scrollTo: true,
+      })
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message, scrollTo: true })
     }
 
-    setShowItinerary(true)
+    setIsImproving(false)
+  }
+
+  // Takes out only what the AI added
+  function handleUndoIdeas() {
+    const { undoIds } = message
+
+    setDays((current) =>
+      current.map((day) => ({
+        ...day,
+        activities: day.activities.filter(({ id }) => !undoIds.includes(id)),
+      }))
+    )
+    setMessage(null)
   }
 
   // Edit trip details
@@ -347,16 +459,19 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
           )}
 
           <ItineraryBuilderForm
-            handleStartItinerary={handleStartItinerary}
+            handleStartItinerary={openItinerary}
             showItinerary={showItinerary}
             tripDays={tripDays}
             days={days}
             setDays={setDays}
+            onImprove={isAiReady ? handleImprove : null}
+            isImproving={isImproving}
           />
 
           {/* Feedback */}
           {message && (
-            <p
+            <div
+              ref={messageRef}
               role={message.type === 'error' ? 'alert' : 'status'}
               className={`mt-4 rounded-xl px-4 py-3 text-sm font-medium ${
                 message.type === 'error'
@@ -365,7 +480,17 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
               }`}
             >
               {message.text}
-            </p>
+
+              {message.undoIds && (
+                <button
+                  type="button"
+                  onClick={handleUndoIdeas}
+                  className="ml-2 font-semibold underline"
+                >
+                  Undo
+                </button>
+              )}
+            </div>
           )}
 
           {/* Save Trip */}
@@ -400,6 +525,10 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
             isSaving={isSaving}
             acceptHint={getAcceptHint()}
             onAccept={handleAcceptTrip}
+            wishes={wishes}
+            setWishes={setWishes}
+            onImprove={isAiReady ? handleImprove : null}
+            isImproving={isImproving}
           />
 
         </div>
