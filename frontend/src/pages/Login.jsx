@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import AuthForm from '../components/auth/AuthForm'
 import AuthLayout from '../components/auth/AuthLayout'
+import GoogleButton from '../components/auth/GoogleButton'
 import { useAuth } from '../context/useAuth'
 
 const fields = [
@@ -21,23 +22,11 @@ const fields = [
   },
 ]
 
-// The link in the confirmation email comes back here with one of these
-function getNotice(searchParams) {
-  if (searchParams.has('code')) {
-    return {
-      type: 'success',
-      text: 'Your email is confirmed. Log in to continue.',
-    }
-  }
-
-  if (searchParams.has('error')) {
-    return {
-      type: 'error',
-      text: 'That link has expired or was already used. Try logging in, or sign up again.',
-    }
-  }
-
-  return null
+// The backend returns here with one of these when Google login fails
+const googleErrors = {
+  google_cancelled: 'Google login was cancelled.',
+  google_failed: 'Google login did not work. Please try again.',
+  google_not_ready: "Google login isn't set up yet. Use your email instead.",
 }
 
 const Login = () => {
@@ -52,11 +41,13 @@ const Login = () => {
     >
       <AuthForm
         fields={fields}
-        notice={getNotice(searchParams)}
+        initialError={googleErrors[searchParams.get('error')]}
         submitLabel="Log In"
         busyLabel="Logging in..."
         onSubmit={logIn}
       />
+
+      <GoogleButton />
 
       <p className="mt-6 text-center text-sm text-slate-500">
         New to TripMate?{' '}
