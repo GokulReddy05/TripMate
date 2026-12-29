@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'prisma/config'
 
@@ -15,17 +15,10 @@ export default defineConfig({
     path: 'prisma/migrations',
     // New migrations are tried out in an empty temporary database, which
     // needs a stand-in for the Supabase table our migrations use
-    initShadowDb: `
-      CREATE SCHEMA auth;
-      CREATE TABLE auth.users (
-        id uuid PRIMARY KEY,
-        email text,
-        encrypted_password text,
-        email_confirmed_at timestamptz,
-        last_sign_in_at timestamptz,
-        raw_user_meta_data jsonb
-      );
-    `,
+    initShadowDb: readFileSync(
+      new URL('./prisma/auth-stand-in.sql', import.meta.url),
+      'utf8'
+    ),
   },
   // Migrations need the session connection, not the pooled one the app uses.
   // Generating the client needs no database, so the link may be missing.
