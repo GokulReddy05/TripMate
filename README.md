@@ -11,11 +11,12 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 ## Features
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
-- **AI itinerary:** Google Gemini fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and nothing is saved until you say so.
+- **AI itinerary:** Google Gemini fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
 - **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. The chat is kept in your account until you delete it.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
+- **Weather:** each day shows the forecast for the next two weeks. Later days show what is usual for that date, from the past five years, and are labelled that way.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -35,6 +36,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | --- | --- |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
+| Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
@@ -128,6 +130,8 @@ erDiagram
     USERS ||--o{ SESSIONS : "is logged in with"
     USERS ||--o{ TRIPS : plans
     USERS ||--o{ SAVED_PLACES : saves
+    USERS ||--o{ AI_ITINERARIES : "asks AI for"
+    AI_ITINERARIES |o--o{ ACTIVITIES : suggested
     USERS ||--o{ CHAT_MESSAGES : "chats with AI"
     TRIPS ||--o{ DAYS : has
     TRIPS ||--o{ CHECKLIST_ITEMS : has
@@ -159,6 +163,19 @@ erDiagram
     SAVED_PLACES {
         uuid user_id PK, FK
         text place_id PK
+        timestamptz created_at
+    }
+    AI_ITINERARIES {
+        uuid id PK
+        uuid user_id FK
+        text place_name
+        text country
+        text travel_type
+        text wishes
+        date start_date
+        date end_date
+        jsonb days
+        text model
         timestamptz created_at
     }
     CHAT_MESSAGES {
@@ -203,11 +220,12 @@ erDiagram
         text time
         text notes
         int position
+        uuid ai_itinerary_id FK
     }
 ```
 
 - **Passwords** are stored only as bcrypt hashes, and the database refuses anything else. Session tokens are stored as hashes too.
-- **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns.
+- **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns. The link from an activity to its AI answer uses `ON DELETE SET NULL`, so the activity itself stays.
 - **Transactions** save a trip with its days and activities all together or not at all, and row locks keep two saves at once from mixing.
 - **Check and unique constraints** protect the data even if the app has a bug.
 - **Row level security** is on for every table, and only the backend can reach the app's data.
@@ -231,4 +249,4 @@ Built by [Gokul Reddy](https://github.com/GokulReddy05).
 
 ## Credits
 
-Destination photos are from [Unsplash](https://unsplash.com). Icons are from [Lucide](https://lucide.dev).
+Destination photos are from [Unsplash](https://unsplash.com). Icons are from [Lucide](https://lucide.dev). Weather data is from [Open-Meteo](https://open-meteo.com).
