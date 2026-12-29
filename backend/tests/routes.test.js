@@ -29,6 +29,7 @@ const privateRoutes = [
   ['PUT', `/api/trips/${TRIP_ID}`, trip],
   ['DELETE', `/api/trips/${TRIP_ID}`],
   ['PUT', `/api/trips/${TRIP_ID}/checklist`, { items: [] }],
+  ['GET', `/api/trips/${TRIP_ID}/weather`],
   ['PUT', '/api/profile/saved-places/kyoto'],
   ['DELETE', '/api/profile/saved-places/kyoto'],
   ['DELETE', '/api/profile/data'],
