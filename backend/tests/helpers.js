@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { createClient } from '@supabase/supabase-js'
 
 process.env.NODE_ENV = 'test'
-// Google itself is replaced by a stand-in in the tests
-process.env.GOOGLE_CLIENT_ID = 'test-client-id'
-process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret'
 
 const { app } = await import('../src/server.js')
 const { env } = await import('../src/config/env.js')
 const { prisma } = await import('../src/lib/prisma.js')
-const { signUp } = await import('../src/services/authService.js')
+const { createAuthClient } = await import('../src/lib/supabase.js')
 
 export const ORIGIN = env.APP_ORIGINS[0]
 
@@ -49,28 +47,41 @@ export async function startServer(testApp = app) {
   return { request, stop }
 }
 
-export function createTestEmail() {
-  return `test-${randomUUID()}@example.com`
-}
-
-export async function removeTestUser(email) {
-  await prisma.user.deleteMany({ where: { email } })
-}
-
 // 'a=1; b=2' from the cookies a response set
 export function toCookieHeader(cookies) {
   return cookies.map((cookie) => cookie.split(';')[0]).join('; ')
 }
 
-// A real account that the test must remove afterwards
-export async function createTestUser() {
-  const email = createTestEmail()
+// A real Supabase account that the test must remove afterwards
+export async function createTestUser(metadata = { name: 'Test Traveller' }) {
+  const { admin } = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).auth
+  const email = `test-${randomUUID()}@example.com`
   const password = randomUUID()
-  const { user, session } = await signUp({
-    name: 'Test Traveller',
+  const created = await admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: metadata,
+  })
+  if (created.error) throw created.error
+
+  const { id } = created.data.user
+
+  async function remove() {
+    const { error } = await admin.deleteUser(id)
+    if (error) throw error
+  }
+
+  const { data, error } = await createAuthClient().auth.signInWithPassword({
     email,
     password,
   })
+  if (error) {
+    await remove()
+    throw error
+  }
 
-  return { ...user, password, session, remove: () => removeTestUser(email) }
+  return { id, email, password, session: data.session, remove }
 }
