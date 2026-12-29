@@ -16,7 +16,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
-- **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0). Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
+- **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0). Login tokens are kept in HttpOnly cookies that page scripts can't read.
 - **Responsive:** works on phones, tablets and desktops.
 
 ## Screenshots
@@ -34,8 +34,8 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
 | Backend | Node.js, Express, Prisma, Zod |
-| Database | Supabase (Postgres) |
-| Login | JWT, bcrypt, Google OAuth 2.0 with PKCE |
+| Database | PostgreSQL on Supabase |
+| Login | Supabase Auth, JWT cookies, Google OAuth 2.0 with PKCE |
 | AI (planned) | Gemini API |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
@@ -52,7 +52,7 @@ cd TripMate
 
 **2. Start the backend**
 
-Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for file uploads, which aren't built yet, but `check-env` checks them too. Then:
+Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. Then:
 
 ```bash
 cd backend
@@ -63,13 +63,10 @@ npm run db:deploy
 npm run dev
 ```
 
-**Google login (optional).** In the [Google Cloud Console](https://console.cloud.google.com), create an OAuth client of type *Web application*, and add this authorized redirect URI:
+**Login settings** in the Supabase dashboard:
 
-```
-http://localhost:5173/api/auth/google/callback
-```
-
-Then put its ID and secret in `backend/.env`.
+- Under **Authentication → URL Configuration**, add `http://localhost:5173/login` and `http://localhost:5173/api/auth/google/callback` to the redirect URLs.
+- For Google login (optional), create a *Web application* OAuth client in the [Google Cloud Console](https://console.cloud.google.com) with the redirect URI `https://YOUR-PROJECT.supabase.co/auth/v1/callback`. Then turn on Google under **Authentication → Sign In / Providers** and enter the client's ID and secret there.
 
 **3. Start the frontend** in a second terminal
 
@@ -113,6 +110,76 @@ TripMate/
 │       └── schemas/      Data rules
 └── docs/              Screenshots
 ```
+
+## Database design
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--|| USERS : "same id, synced by trigger"
+    USERS ||--o{ TRIPS : plans
+    USERS ||--o{ SAVED_PLACES : saves
+    TRIPS ||--o{ DAYS : has
+    DAYS ||--o{ ACTIVITIES : has
+
+    AUTH_USERS {
+        uuid id PK
+        text email
+        text encrypted_password "hashed"
+    }
+    USERS {
+        uuid id PK
+        text name
+        text email UK
+        timestamptz email_verified_at
+        text avatar_url
+        text home_city
+        text about
+        text travel_type
+        text time_format
+        timestamptz last_login_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    SAVED_PLACES {
+        uuid user_id PK, FK
+        text place_id PK
+        timestamptz created_at
+    }
+    TRIPS {
+        uuid id PK
+        uuid user_id FK
+        text journey_name
+        text travel_type
+        text place_name
+        text country
+        float longitude
+        float latitude
+        date start_date
+        date end_date
+        text cover
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    DAYS {
+        uuid id PK
+        uuid trip_id FK
+        date date
+    }
+    ACTIVITIES {
+        uuid id PK
+        uuid day_id FK
+        text category
+        text title
+        text time
+        text notes
+        int position
+    }
+```
+
+- **Passwords** are never stored in the app's own tables. Supabase Auth keeps them hashed in `auth.users`, and a trigger keeps `users` in step.
+- **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns.
+- **Check and unique constraints** protect the data even if the app has a bug.
+- **Row level security** is on for every table, and only the backend can reach the app's data.
 
 ## Roadmap
 
