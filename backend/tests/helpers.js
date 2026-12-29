@@ -4,6 +4,8 @@ process.env.NODE_ENV = 'test'
 // Google itself is replaced by a stand-in in the tests
 process.env.GOOGLE_CLIENT_ID = 'test-client-id'
 process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret'
+// So is Gemini
+process.env.GEMINI_API_KEY = 'test-gemini-key'
 
 const { app } = await import('../src/server.js')
 const { env } = await import('../src/config/env.js')
