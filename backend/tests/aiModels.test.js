@@ -4,7 +4,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test'
 process.env.GEMINI_API_KEY = 'test-gemini-key'
 process.env.GROQ_API_KEY = 'test-groq-key'
 
-const { askForData, askForReply } = await import('../src/lib/ai.js')
+const { askForData } = await import('../src/lib/ai.js')
 
 const FLASH = 'gemini-3.5-flash-lite'
 const GPT = 'openai/gpt-oss-120b'
@@ -58,7 +58,8 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-const ask = () => askForData({ instructions: 'Help', input: {}, schema })
+const messages = [{ role: 'user', text: 'Hi' }]
+const ask = () => askForData({ instructions: 'Help', messages, schema })
 
 test('the first model answers when it can', async () => {
   answers = { [FLASH]: '{"ok":1}', [GPT]: '{"ok":2}' }
@@ -111,10 +112,11 @@ test('both services get the whole chat', async () => {
     sent.push(JSON.parse(options.body))
     return answer(url, options)
   }
-  answers = { [GPT]: 'Hello again' }
+  answers = { [GPT]: '{"reply":"Hello again"}' }
 
-  const reply = await askForReply({
+  const { data } = await askForData({
     instructions: 'Help',
+    schema,
     messages: [
       { role: 'user', text: 'Hi' },
       { role: 'assistant', text: 'Hello' },
@@ -122,7 +124,7 @@ test('both services get the whole chat', async () => {
     ],
   })
 
-  assert.equal(reply, 'Hello again')
+  assert.equal(data.reply, 'Hello again')
   assert.deepEqual(
     sent[0].input.map((step) => step.type),
     ['user_input', 'model_output', 'user_input']

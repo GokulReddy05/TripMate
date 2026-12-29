@@ -25,7 +25,9 @@ after(async () => {
 })
 
 // The AI services are replaced by a stand-in, which only Gemini answers
-function answerWith(text, status = 200) {
+function answerWith(reply, status = 200, changes = [], tripId = '') {
+  const text = JSON.stringify({ reply, tripId, changes })
+
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('https://api.groq.com')) {
       return Response.json({}, { status })
