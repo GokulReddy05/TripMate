@@ -16,7 +16,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
-- **Accounts:** sign up, log in and log out, with login tokens kept in HttpOnly cookies that page scripts can't read.
+- **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0). Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
 - **Responsive:** works on phones, tablets and desktops.
 
 ## Screenshots
@@ -34,7 +34,8 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
 | Backend | Node.js, Express, Prisma, Zod |
-| Database and login | Supabase (Postgres, Auth) |
+| Database | Supabase (Postgres) |
+| Login | JWT, bcrypt, Google OAuth 2.0 with PKCE |
 | AI (planned) | Gemini API |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
@@ -51,7 +52,7 @@ cd TripMate
 
 **2. Start the backend**
 
-Copy `backend/.env.example` to `backend/.env` and fill in the values from your Supabase project. Then:
+Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for file uploads, which aren't built yet, but `check-env` checks them too. Then:
 
 ```bash
 cd backend
@@ -61,6 +62,14 @@ npm run db:generate
 npm run db:deploy
 npm run dev
 ```
+
+**Google login (optional).** In the [Google Cloud Console](https://console.cloud.google.com), create an OAuth client of type *Web application*, and add this authorized redirect URI:
+
+```
+http://localhost:5173/api/auth/google/callback
+```
+
+Then put its ID and secret in `backend/.env`.
 
 **3. Start the frontend** in a second terminal
 
@@ -80,7 +89,7 @@ For now, trips are saved only in your browser, even when you are logged in.
 | --- | --- | --- |
 | `frontend` | `npm run build` | Creates a production build |
 | `frontend` | `npm run lint` | Checks the code for problems |
-| `backend` | `npm test` | Runs the tests, using temporary accounts in your Supabase project |
+| `backend` | `npm test` | Runs the tests, using temporary accounts in your database |
 
 ## Project structure
 
