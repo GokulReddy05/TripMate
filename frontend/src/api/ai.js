@@ -41,3 +41,18 @@ export async function fetchIdeas({ destination, travelType, wishes, days }) {
 
   return data.days
 }
+
+export async function fetchMessages() {
+  return (await callApi('/ai/messages')).messages
+}
+
+// Returns the saved question and its answer
+export async function sendMessage(text) {
+  const data = await callApi('/ai/messages', { method: 'POST', body: { text } })
+
+  return data.messages
+}
+
+export function removeMessages() {
+  return callApi('/ai/messages', { method: 'DELETE' })
+}
