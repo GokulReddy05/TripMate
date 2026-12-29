@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// id is the user's id in Supabase Auth
+model Profile {
+  id         String   @id @db.Uuid
+  name       String
+  homeCity   String   @default("") @map("home_city")
+  about      String   @default("")
+  travelType String   @default("Couple") @map("travel_type")
+  timeFormat String   @default("24h") @map("time_format")
+  favorites  String[] @default([])
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  trips      Trip[]
+
+  @@map("profiles")
+}
+
+model Trip {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  journeyName String   @map("journey_name")
+  travelType  String   @map("travel_type")
+  placeName   String   @map("place_name")
+  country     String   @default("")
+  longitude   Float?
+  latitude    Float?
+  startDate   DateTime @map("start_date") @db.Date
+  endDate     DateTime @map("end_date") @db.Date
+  cover       String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user        Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days        Day[]
+
+  @@index([userId, startDate])
+  @@map("trips")
+}
+
+model Day {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  tripId     String     @map("trip_id") @db.Uuid
+  date       DateTime   @db.Date
+  trip       Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  activities Activity[]
+
+  @@unique([tripId, date])
+  @@map("days")
+}
+
+model Activity {
+  id       String @id @default(uuid(7)) @db.Uuid
+  dayId    String @map("day_id") @db.Uuid
+  category String
+  title    String
+  // 'HH:MM', or empty when no time is set
+  time     String @default("")
+  notes    String @default("")
+  position Int
+  day      Day    @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@index([dayId, position])
+  @@map("activities")
+}
