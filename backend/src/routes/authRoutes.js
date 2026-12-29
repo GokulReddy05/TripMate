@@ -6,13 +6,18 @@ import {
   signup,
 } from '../controllers/authController.js'
 import { requireLogin } from '../middleware/auth.js'
-import { loginLimiter } from '../middleware/rateLimits.js'
+import { loginLimiter, signupLimiter } from '../middleware/rateLimits.js'
 import { validate } from '../middleware/validate.js'
 import { loginSchema, signupSchema } from '../schemas/authSchemas.js'
 
 export const authRoutes = Router()
 
-authRoutes.post('/signup', validate({ body: signupSchema }), signup)
+authRoutes.post(
+  '/signup',
+  validate({ body: signupSchema }),
+  signupLimiter,
+  signup
+)
 authRoutes.post('/login', validate({ body: loginSchema }), loginLimiter, login)
 authRoutes.post('/logout', logout)
 authRoutes.get('/me', requireLogin, getMe)

@@ -7,6 +7,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000
 const limits = {
   api: 100,
   failedLogins: 5,
+  signups: 10,
 }
 
 function createLimiter({ limit, message, ...options }) {
@@ -26,6 +27,12 @@ function createLimiter({ limit, message, ...options }) {
 export const apiLimiter = createLimiter({
   limit: limits.api,
   message: 'Too many requests. Please try again in a few minutes.',
+})
+
+// Counted per IP address, because each signup can send an email
+export const signupLimiter = createLimiter({
+  limit: limits.signups,
+  message: 'Too many signups. Please try again in 15 minutes.',
 })
 
 // Wrong passwords only, counted per IP address and email.
