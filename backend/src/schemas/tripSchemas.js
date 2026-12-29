@@ -14,7 +14,9 @@ const categorySchema = z.enum([
   'Other',
 ])
 
-const activitySchema = z.strictObject({
+export const MAX_ACTIVITIES_PER_DAY = 50
+
+export const activitySchema = z.strictObject({
   category: categorySchema,
   title: z.string().trim().min(1, 'Enter a title.').max(120),
   time: z
@@ -26,7 +28,7 @@ const activitySchema = z.strictObject({
 
 const daySchema = z.strictObject({
   date: z.iso.date(),
-  activities: z.array(activitySchema).max(50),
+  activities: z.array(activitySchema).max(MAX_ACTIVITIES_PER_DAY),
 })
 
 export const tripSchema = z
