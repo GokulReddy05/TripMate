@@ -6,6 +6,8 @@ const options = {
     persistSession: false,
     autoRefreshToken: false,
     detectSessionInUrl: false,
+    // Keeps tokens out of the link in the confirmation email
+    flowType: 'pkce',
   },
 }
 
