@@ -29,9 +29,10 @@ export async function getMessages(req, res) {
 }
 
 export async function createMessage(req, res) {
-  const messages = await sendMessage(req.user.id, req.body.text)
+  const { messages, change } = await sendMessage(req.user.id, req.body.text)
 
-  res.status(201).json({ messages })
+  // change is null, or the trip { before, trip } when the user asked for one
+  res.status(201).json({ messages, change })
 }
 
 export async function deleteMessages(req, res) {

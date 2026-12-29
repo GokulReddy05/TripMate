@@ -97,23 +97,15 @@ async function askAnyModel(question, parse) {
 
 // Returns the model and `data`, an object in the shape of `schema` (JSON
 // Schema, where every field is required). Check it before using it: AI answers
-// can be wrong.
-export async function askForData({ instructions, input, schema }) {
-  const question = {
-    instructions,
-    messages: [{ role: 'user', text: JSON.stringify(input) }],
-    schema,
-    maxTokens: 16_000,
-  }
+// can be wrong. Messages are [{ role: 'user' | 'assistant', text }].
+export async function askForData({
+  instructions,
+  messages,
+  schema,
+  maxTokens = 16_000,
+}) {
+  const question = { instructions, messages, schema, maxTokens }
   const { answer, model } = await askAnyModel(question, JSON.parse)
 
   return { data: answer, model }
-}
-
-// Continues a chat: messages are [{ role: 'user' | 'assistant', text }]
-export async function askForReply({ instructions, messages }) {
-  const question = { instructions, messages, maxTokens: 3_000 }
-  const { answer } = await askAnyModel(question, String)
-
-  return answer
 }
