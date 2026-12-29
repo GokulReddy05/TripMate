@@ -1,5 +1,19 @@
-// Opens Google's own login page, which then returns to the app
+import { useEffect, useState } from 'react'
+import { callApi } from '../../api/client'
+
+// Opens Google's own login page, which then returns to the app.
+// Hidden until the backend has been given Google's keys.
 const GoogleButton = () => {
+  const [isReady, setIsReady] = useState(false)
+
+  useEffect(() => {
+    callApi('/auth/options')
+      .then((options) => setIsReady(options.google))
+      .catch(() => {})
+  }, [])
+
+  if (!isReady) return null
+
   return (
     <>
       <div className="mt-6 flex items-center gap-4 text-xs text-slate-400">
