@@ -14,7 +14,7 @@ function aiFailed() {
   )
 }
 
-async function callModel(model, { instructions, input, schema }) {
+async function callModel(model, request) {
   try {
     const response = await fetch(API_URL, {
       method: 'POST',
@@ -24,12 +24,9 @@ async function callModel(model, { instructions, input, schema }) {
       },
       body: JSON.stringify({
         model,
-        system_instruction: instructions,
-        input: JSON.stringify(input),
-        response_format: { type: 'text', mime_type: 'application/json', schema },
-        generation_config: { thinking_level: 'low', max_output_tokens: 16_000 },
         // Don't keep the conversation on Google's side
         store: false,
+        ...request,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
@@ -41,9 +38,8 @@ async function callModel(model, { instructions, input, schema }) {
   }
 }
 
-// The only place that calls Gemini. Returns an object in the shape of
-// `schema` (JSON Schema). Check it before using it: AI answers can be wrong.
-export async function askGemini(question) {
+// The only place that calls Gemini. Returns the text of the answer.
+async function getAnswer(request) {
   if (!isAiReady) {
     throw new HttpError(503, 'ai_not_ready', "AI isn't set up yet.")
   }
@@ -52,7 +48,7 @@ export async function askGemini(question) {
 
   // The second model is only for when the first is full, used up or too slow
   for (const model of [env.GEMINI_MODEL, env.GEMINI_BACKUP_MODEL]) {
-    result = await callModel(model, question)
+    result = await callModel(model, request)
 
     if (result.status !== 429 && result.status < 500) break
 
@@ -74,12 +70,24 @@ export async function askGemini(question) {
     throw aiFailed()
   }
 
-  const text = (answer.steps ?? [])
+  return (answer.steps ?? [])
     .filter((step) => step.type === 'model_output')
     .flatMap((step) => step.content ?? [])
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
     .join('')
+    .trim()
+}
+
+// Returns an object in the shape of `schema` (JSON Schema). Check it before
+// using it: AI answers can be wrong.
+export async function askGemini({ instructions, input, schema }) {
+  const text = await getAnswer({
+    system_instruction: instructions,
+    input: JSON.stringify(input),
+    response_format: { type: 'text', mime_type: 'application/json', schema },
+    generation_config: { thinking_level: 'low', max_output_tokens: 16_000 },
+  })
 
   try {
     return JSON.parse(text)
@@ -87,4 +95,20 @@ export async function askGemini(question) {
     console.error('Gemini did not answer with JSON')
     throw aiFailed()
   }
+}
+
+// Continues a chat: messages are [{ role: 'user' | 'assistant', text }]
+export async function chatWithGemini({ instructions, messages }) {
+  const text = await getAnswer({
+    system_instruction: instructions,
+    input: messages.map((message) => ({
+      type: message.role === 'user' ? 'user_input' : 'model_output',
+      content: [{ type: 'text', text: message.text }],
+    })),
+    generation_config: { thinking_level: 'low', max_output_tokens: 4_000 },
+  })
+
+  if (!text) throw aiFailed()
+
+  return text
 }
