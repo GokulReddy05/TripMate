@@ -6,14 +6,14 @@ datasource db {
   provider = "postgresql"
 }
 
-// One row for each account. Supabase Auth keeps the login details, including
-// the hashed password, in auth.users under the same id. A database trigger
-// creates, updates and deletes the row here to match.
 model User {
-  id              String       @id @db.Uuid
+  id              String       @id @default(uuid(7)) @db.Uuid
   name            String
   // Always lowercase
   email           String       @unique
+  // A bcrypt hash, never plain text. Empty for users who only use Google.
+  password        String?
+  googleId        String?      @unique @map("google_id")
   emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz
   avatarUrl       String?      @map("avatar_url")
   homeCity        String       @default("") @map("home_city")
@@ -23,10 +23,25 @@ model User {
   lastLoginAt     DateTime?    @map("last_login_at") @db.Timestamptz
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  sessions        Session[]
   savedPlaces     SavedPlace[]
   trips           Trip[]
 
   @@map("users")
+}
+
+// One row for each device a user is logged in on
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // Only a hash, so a leaked database can't be used to log in
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
 }
 
 // A destination the user tapped the heart on
