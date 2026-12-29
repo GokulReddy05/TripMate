@@ -7,7 +7,10 @@ import { checkOrigin } from './middleware/checkOrigin.js'
 import { handleErrors, notFound } from './middleware/errors.js'
 import { apiLimiter } from './middleware/rateLimits.js'
 import { requestLog } from './middleware/requestLog.js'
-import { apiRoutes } from './routes/index.js'
+import { authRoutes } from './routes/authRoutes.js'
+import { healthRoutes } from './routes/healthRoutes.js'
+import { profileRoutes } from './routes/profileRoutes.js'
+import { tripRoutes } from './routes/tripRoutes.js'
 
 export const app = express()
 
@@ -22,7 +25,10 @@ app.use('/api', apiLimiter, checkOrigin)
 app.use(express.json({ limit: '500kb' }))
 app.use(cookieParser())
 
-app.use('/api', apiRoutes)
+app.use('/api/health', healthRoutes)
+app.use('/api/auth', authRoutes)
+app.use('/api/profile', profileRoutes)
+app.use('/api/trips', tripRoutes)
 
 app.use(notFound)
 app.use(handleErrors)
