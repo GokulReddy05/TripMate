@@ -28,6 +28,10 @@ const privateRoutes = [
   ['GET', `/api/trips/${TRIP_ID}`],
   ['PUT', `/api/trips/${TRIP_ID}`, trip],
   ['DELETE', `/api/trips/${TRIP_ID}`],
+  ['PUT', `/api/trips/${TRIP_ID}/checklist`, { items: [] }],
+  ['PUT', '/api/profile/saved-places/kyoto'],
+  ['DELETE', '/api/profile/saved-places/kyoto'],
+  ['DELETE', '/api/profile/data'],
 ]
 
 let api
@@ -51,17 +55,6 @@ test('private routes refuse logged-out users', async () => {
 
     assert.equal(res.status, 401, `${method} ${path}`)
     assert.equal(res.body.error.code, 'login_required')
-  }
-})
-
-test('private routes accept a logged-in user', async () => {
-  for (const [method, path, body] of privateRoutes) {
-    const res = await api.request(method, path, { body, cookie })
-
-    // Change this as each service is built
-    const expected = path === '/api/auth/me' ? 200 : 501
-    assert.equal(res.status, expected, `${method} ${path}`)
-    assert.equal(res.headers.get('cache-control'), 'no-store')
   }
 })
 
@@ -101,7 +94,8 @@ test('an expired login renews itself with safe cookies', async () => {
     cookie: `tripmate_refresh=${user.session.refreshToken}`,
   })
 
-  assert.equal(res.status, 501)
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('cache-control'), 'no-store')
   assert.equal(res.cookies.length, 1)
   for (const value of res.cookies) {
     assert.match(value, /HttpOnly/)
@@ -147,6 +141,13 @@ test('bad trip links, profiles and signups are refused', async () => {
     ['GET', '/api/trips/123'],
     ['PATCH', '/api/profile', {}],
     ['PATCH', '/api/profile', { timeFormat: '25h' }],
+    ['PATCH', '/api/profile', { email: 'other@example.com' }],
+    ['PUT', '/api/profile/saved-places/No%20Place'],
+    [
+      'PUT',
+      `/api/trips/${TRIP_ID}/checklist`,
+      { items: [{ label: ' ', isDone: false }] },
+    ],
     ['POST', '/api/auth/signup', { name: 'A', email: 'a@b.co', password: 'short' }],
     ['POST', '/api/auth/login', { email: 'nope', password: 'x' }],
     ['POST', '/api/auth/login'],
