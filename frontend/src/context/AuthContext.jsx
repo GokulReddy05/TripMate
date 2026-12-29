@@ -31,15 +31,12 @@ const AuthProvider = ({ children }) => {
     setUser(data.user)
   }
 
-  // Returns true when the user must confirm their email before logging in
   async function signUp(details) {
     const data = await callApi('/auth/signup', {
       method: 'POST',
       body: details,
     })
     setUser(data.user)
-
-    return data.confirmEmail
   }
 
   async function logOut() {
