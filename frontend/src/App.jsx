@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import TripPlan from './pages/TripPlan'
 import Trips from './pages/Trips'
 import TripDetails from './pages/TripDetails'
+import Assistant from './pages/Assistant'
 import Explore from './pages/Explore'
 import Itinerary from './pages/Itinerary'
 import Profile from './pages/Profile'
@@ -27,6 +28,7 @@ const App = () => {
             <Route path='/trips' element ={<Trips/>}/>
             <Route path='/trips/:tripId' element ={<TripDetails/>}/>
             <Route path='/itinerary' element ={<Itinerary/>}/>
+            <Route path='/ai' element ={<Assistant/>}/>
             <Route path='/profile' element ={<Profile/>}/>
             <Route path='/settings' element ={<Settings/>}/>
           </Route>
