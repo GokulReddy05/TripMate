@@ -145,3 +145,22 @@ body {
     transform: rotate(-22deg);
   }
 }
+
+/* On the terrain map the sea is white and the poles are black. This makes both
+   see-through, so the blue behind them shows. The filter is in TripMap. */
+.terrain {
+  filter: url('#clear-sea');
+}
+
+/* The edge of a postage stamp */
+.perforated {
+  --hole: 10px;
+
+  padding: var(--hole);
+  background: #fff;
+  mask:
+    radial-gradient(closest-side, #000 90%, transparent) round 0 0 / var(--hole)
+      var(--hole),
+    linear-gradient(#000 0 0) no-repeat center / calc(100% - var(--hole))
+      calc(100% - var(--hole));
+}
