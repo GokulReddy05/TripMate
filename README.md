@@ -19,6 +19,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Weather:** each day shows the forecast for the next two weeks. Later days show what is usual for that date, from the past five years, and are labelled that way.
 - **Free time:** the itinerary shows when you are probably free, and AI can suggest three nearby things to fill it.
 - **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
+- **Essentials:** keep your passport, visa, tickets, hotel bookings and insurance with your trip. Files are in a private storage bucket, open only for their owner through a link that lasts one minute, and are never sent to the AI. You are warned when a passport or visa runs out too early.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -41,6 +42,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
+| Files | Supabase Storage (private bucket) |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
 | AI | [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) for the assistant, with Gemini and Groq (free models) and structured output checked with Zod |
 | Maps (planned) | Leaflet, OpenStreetMap |
@@ -58,7 +60,7 @@ cd TripMate
 
 **2. Start the backend**
 
-Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for file uploads, which aren't built yet, but `check-env` checks them too. Then:
+Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for uploading documents. Then:
 
 ```bash
 cd backend
@@ -66,6 +68,7 @@ npm install
 npm run check-env
 npm run db:generate
 npm run db:deploy
+npm run storage:setup
 npm run dev
 ```
 
@@ -97,6 +100,7 @@ Trips made in the browser before accounts existed can be moved to an account fro
 | --- | --- | --- |
 | `frontend` | `npm run build` | Creates a production build |
 | `frontend` | `npm run lint` | Checks the code for problems |
+| `backend` | `npm run storage:setup` | Creates the private buckets for documents |
 | `backend` | `npm run dev:test` | Runs the backend on the test database, for trying things out |
 | `backend` | `npm test` | Runs the tests in a separate `tripmate_test` database, which it creates for you |
 
@@ -138,6 +142,8 @@ erDiagram
     TRIPS ||--o{ DAYS : has
     TRIPS ||--o{ CHECKLIST_ITEMS : has
     TRIPS ||--o{ TRIP_NOTES : has
+    USERS ||--o{ DOCUMENTS : keeps
+    TRIPS |o--o{ DOCUMENTS : needs
     DAYS ||--o{ ACTIVITIES : has
 
     USERS {
@@ -214,6 +220,18 @@ erDiagram
         text label
         boolean is_done
         int position
+    }
+    DOCUMENTS {
+        uuid id PK
+        uuid user_id FK
+        uuid trip_id FK "empty for passport and visa"
+        text type
+        text name
+        text file_path UK
+        text mime_type
+        int size_bytes
+        date expires_on
+        timestamptz created_at
     }
     TRIP_NOTES {
         uuid id PK
