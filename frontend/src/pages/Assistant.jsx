@@ -6,6 +6,7 @@ import {
   removeMessages,
   sendMessage,
 } from '../api/ai'
+import { removeNote } from '../api/notes'
 import ChatMessage from '../components/assistant/ChatMessage'
 import Robot from '../components/assistant/Robot'
 import TripChange from '../components/assistant/TripChange'
@@ -50,7 +51,7 @@ const Assistant = () => {
   const [error, setError] = useState('')
   const [clearError, setClearError] = useState('')
   const [isClearing, setIsClearing] = useState(false)
-  // The newest change to a trip: { kind, before, trip, isBusy, error }
+  // The newest change: { kind, before, trip, noteIds, isBusy, error }
   const [tripChange, setTripChange] = useState(null)
 
   useEffect(() => {
@@ -111,7 +112,15 @@ const Assistant = () => {
     }
   }
 
-  async function restore({ before, trip }) {
+  async function restore({ before, trip, noteIds }) {
+    await Promise.all(
+      noteIds.map((id) =>
+        removeNote(trip.id, id).catch((error) => {
+          // Already removed is fine too
+          if (error.status !== 404) throw error
+        })
+      )
+    )
     await saveTrip(before)
 
     const toText = ({ checklist }) =>

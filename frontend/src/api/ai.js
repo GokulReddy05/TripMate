@@ -53,7 +53,8 @@ export async function fetchMessages() {
 
 // Returns the saved question and its answer. When the user asked for a change,
 // `change` has its kind ('updated', 'created', or 'delete' when the user still
-// has to confirm it), the trip, and how an updated trip was before.
+// has to confirm it), the trip, how an updated trip was before, and the ids of
+// new notes.
 export async function sendMessage(text) {
   const data = await callApi('/ai/messages', { method: 'POST', body: { text } })
 
@@ -63,6 +64,7 @@ export async function sendMessage(text) {
       kind: data.change.kind,
       before: data.change.before && fromApi(data.change.before),
       trip: fromApi(data.change.trip),
+      noteIds: data.change.noteIds ?? [],
     },
   }
 }
