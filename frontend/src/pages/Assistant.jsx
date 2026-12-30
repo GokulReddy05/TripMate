@@ -36,9 +36,10 @@ function getSuggestions(trip) {
 }
 
 const Assistant = () => {
-  const { trips, showTrip, saveTrip } = useData()
+  const { trips, showTrip, saveTrip, saveChecklist, deleteTrip } = useData()
   const chatRef = useRef(null)
   const dialogRef = useRef(null)
+  const deleteDialogRef = useRef(null)
 
   // Null while loading
   const [messages, setMessages] = useState(null)
@@ -49,7 +50,7 @@ const Assistant = () => {
   const [error, setError] = useState('')
   const [clearError, setClearError] = useState('')
   const [isClearing, setIsClearing] = useState(false)
-  // The newest change to a trip: { before, trip, isUndone, isBusy, error }
+  // The newest change to a trip: { kind, before, trip, isBusy, error }
   const [tripChange, setTripChange] = useState(null)
 
   useEffect(() => {
@@ -82,7 +83,7 @@ const Assistant = () => {
       const { messages: newMessages, change } = await sendMessage(text)
       setMessages((current) => [...current, ...newMessages])
       setTripChange(change)
-      if (change) showTrip(change.trip)
+      if (change && change.kind !== 'delete') showTrip(change.trip)
     } catch (error) {
       setError(error.message)
       // Give the question back, unless the next one is already being typed
@@ -92,23 +93,53 @@ const Assistant = () => {
     setPending('')
   }
 
-  async function handleUndo() {
+  // Runs an action on the changed trip, and shows how it went
+  async function changeTripAgain(action, newKind, failed) {
     setTripChange((current) => ({ ...current, isBusy: true, error: '' }))
 
     try {
-      await saveTrip(tripChange.before)
-      setTripChange((current) => ({
-        ...current,
-        isBusy: false,
-        isUndone: true,
-      }))
+      await action()
+      setTripChange((current) => ({ ...current, isBusy: false, kind: newKind }))
+      return true
     } catch (error) {
       setTripChange((current) => ({
         ...current,
         isBusy: false,
-        error: `The change was not undone. ${error.message}`,
+        error: `${failed} ${error.message}`,
       }))
+      return false
     }
+  }
+
+  async function restore({ before, trip }) {
+    await saveTrip(before)
+
+    const toText = ({ checklist }) =>
+      JSON.stringify(checklist.map(({ label, isDone }) => [label, isDone]))
+
+    // The checklist is saved separately from the rest of the trip
+    if (toText(before) !== toText(trip)) {
+      await saveChecklist(trip, before.checklist)
+    }
+  }
+
+  function handleUndo() {
+    const { kind, trip } = tripChange
+    const failed = 'The change was not undone.'
+
+    return kind === 'created'
+      ? changeTripAgain(() => deleteTrip(trip.id), 'removed', failed)
+      : changeTripAgain(() => restore(tripChange), 'undone', failed)
+  }
+
+  async function handleDelete() {
+    const isDeleted = await changeTripAgain(
+      () => deleteTrip(tripChange.trip.id),
+      'removed',
+      'The trip was not deleted.'
+    )
+
+    if (isDeleted) deleteDialogRef.current.close()
   }
 
   function handleSubmit(e) {
@@ -143,7 +174,7 @@ const Assistant = () => {
         <PageHeader
           title="Your"
           accent="Assistant"
-          description="Ask about packing, food or places, or ask for a change to your itinerary."
+          description="Ask about packing, food or places, or ask me to plan and change your trips."
         />
 
         {/* The robot sits on the top edge of the card */}
@@ -229,11 +260,12 @@ const Assistant = () => {
             {/* Undo is only safe until the next request */}
             {tripChange && !pending && (
               <TripChange
+                kind={tripChange.kind}
                 trip={tripChange.trip}
-                isUndone={tripChange.isUndone}
                 isBusy={tripChange.isBusy}
                 error={tripChange.error}
                 onUndo={handleUndo}
+                onDelete={() => deleteDialogRef.current.showModal()}
               />
             )}
 
@@ -294,6 +326,18 @@ const Assistant = () => {
         >
           All your questions and answers will be removed. Your trips stay as
           they are. This can't be undone.
+        </ConfirmDialog>
+
+        <ConfirmDialog
+          ref={deleteDialogRef}
+          title="Delete this trip?"
+          cancelLabel="Keep Trip"
+          error={tripChange?.error}
+          isBusy={tripChange?.isBusy}
+          onConfirm={handleDelete}
+        >
+          {tripChange?.trip.journeyName} and its itinerary will be removed. This
+          can't be undone.
         </ConfirmDialog>
       </main>
 
