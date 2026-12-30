@@ -29,10 +29,11 @@ const schema = z.object({
   // other when it is busy.
   GEMINI_API_KEY: z.string().trim().default(''),
   GROQ_API_KEY: z.string().trim().default(''),
-  // Documents can't be uploaded while these are empty
+  // Documents and photos can't be uploaded while these are empty
   SUPABASE_URL: z.string().trim().default(''),
   SUPABASE_SECRET_KEY: z.string().trim().default(''),
   DOCUMENTS_BUCKET: z.string().trim().default('documents'),
+  MEMORIES_BUCKET: z.string().trim().default('memories'),
 })
 
 const result = schema.safeParse(process.env)

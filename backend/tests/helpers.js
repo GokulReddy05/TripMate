@@ -20,8 +20,11 @@ if (database.name !== 'tripmate_test') {
   throw new Error('Use "npm test", which runs on the test database.')
 }
 
-if (env.DOCUMENTS_BUCKET !== 'documents-test') {
-  throw new Error('Use "npm test", which uses the test bucket.')
+if (
+  env.DOCUMENTS_BUCKET !== 'documents-test' ||
+  env.MEMORIES_BUCKET !== 'memories-test'
+) {
+  throw new Error('Use "npm test", which uses the test buckets.')
 }
 
 export const ORIGIN = env.APP_ORIGINS[0]

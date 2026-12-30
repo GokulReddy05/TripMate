@@ -1,4 +1,4 @@
-// Load this before the app to use the test database and the test bucket instead
+// Load this before the app to use the test database and the test buckets instead
 // of the real ones:
 // node --import ./scripts/use-test-db.mjs ...
 import { existsSync } from 'node:fs'
@@ -10,6 +10,7 @@ const envFile = fileURLToPath(new URL('../.env', import.meta.url))
 if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 process.env.DOCUMENTS_BUCKET = 'documents-test'
+process.env.MEMORIES_BUCKET = 'memories-test'
 
 for (const name of ['DATABASE_URL', 'DIRECT_URL']) {
   if (!process.env[name]) throw new Error(`${name} is missing in backend/.env`)

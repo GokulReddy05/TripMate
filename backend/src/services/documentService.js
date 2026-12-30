@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma.js'
-import { createFileLink, removeFiles, saveFile } from '../lib/storage.js'
+import { documentStore } from '../lib/storage.js'
 import { HttpError } from '../middleware/errors.js'
 
 const MAX_DOCUMENTS = 40
+const LINK_SECONDS = 60
 
 const documentFields = {
   id: true,
@@ -73,7 +74,7 @@ export async function addDocument(userId, tripId, details, file) {
   // The file's own name can be private, so it is not part of the path
   const filePath = `${userId}/${randomUUID()}.${file.extension}`
 
-  await saveFile(filePath, file)
+  await documentStore.save(filePath, file)
 
   try {
     return toDocument(
@@ -93,19 +94,22 @@ export async function addDocument(userId, tripId, details, file) {
     )
   } catch (error) {
     // For example when the trip was deleted in the meantime
-    await removeFiles([filePath])
+    await documentStore.remove([filePath])
     throw error
   }
 }
 
 export async function getDocumentLink(userId, params) {
-  return createFileLink(await findFilePath(userId, params))
+  return documentStore.createLink(
+    await findFilePath(userId, params),
+    LINK_SECONDS
+  )
 }
 
 // The file goes first. If that fails the document stays in the list, so the
 // user knows it still exists and can try again.
 export async function deleteDocument(userId, params) {
-  await removeFiles([await findFilePath(userId, params)])
+  await documentStore.remove([await findFilePath(userId, params)])
   await prisma.document.deleteMany({
     where: { id: params.documentId, userId },
   })
@@ -118,7 +122,7 @@ export async function deleteDocuments(userId, tripId) {
     select: { id: true, filePath: true },
   })
 
-  await removeFiles(documents.map(({ filePath }) => filePath))
+  await documentStore.remove(documents.map(({ filePath }) => filePath))
   await prisma.document.deleteMany({
     where: { id: { in: documents.map(({ id }) => id) } },
   })
