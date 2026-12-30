@@ -1,7 +1,9 @@
 import { hashPassword, isPasswordCorrect } from '../lib/passwords.js'
 import { prisma } from '../lib/prisma.js'
+import { createCodeToken } from '../lib/tokens.js'
 import { HttpError } from '../middleware/errors.js'
 import { startSession } from './sessionService.js'
+import { isTwoFactorOn, useCode, wrongCode } from './twoFactorService.js'
 
 const MAX_NAME_LENGTH = 40
 
@@ -12,6 +14,14 @@ function toAccount({ id, name, email }) {
 
 async function logInAs(user) {
   return { user: toAccount(user), session: await startSession(user.id) }
+}
+
+// With two-factor authentication there is no login yet, only a token for
+// entering the code
+async function takeFirstStep(user) {
+  return (await isTwoFactorOn(user.id))
+    ? { codeToken: await createCodeToken(user.id) }
+    : logInAs(user)
 }
 
 // Returns null if the account no longer exists
@@ -54,6 +64,15 @@ export async function logIn({ email, password }) {
     throw new HttpError(401, 'wrong_login', 'Wrong email or password.')
   }
 
+  return takeFirstStep(user)
+}
+
+// The second step, for a user who has already taken the first one
+export async function logInWithCode(userId, code) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+
+  if (!user || !(await useCode(userId, code))) throw wrongCode(401)
+
   return logInAs(user)
 }
 
@@ -63,10 +82,12 @@ async function linkGoogle(user, { googleId, avatarUrl }) {
 
   if (!user.emailVerifiedAt) {
     // Anyone could have signed up with this email. Google has now proved who
-    // owns it, so remove the old password and log out other devices.
+    // owns it, so remove the old password and two-factor app, and log out
+    // other devices.
     data.emailVerifiedAt = new Date()
     data.password = null
     data.sessions = { deleteMany: {} }
+    await prisma.twoFactor.deleteMany({ where: { userId: user.id } })
   }
 
   return prisma.user.update({ where: { id: user.id }, data })
@@ -103,5 +124,5 @@ export async function logInWithGoogle({
         })
   }
 
-  return logInAs(user)
+  return takeFirstStep(user)
 }

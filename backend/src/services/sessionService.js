@@ -49,6 +49,27 @@ export async function renewAccess(refreshToken) {
   }
 }
 
+// Every login of a user except the one with this token
+const otherSessions = (userId, refreshToken) => ({
+  userId,
+  ...(refreshToken && { tokenHash: { not: hashToken(refreshToken) } }),
+})
+
+export function countOtherSessions(userId, refreshToken) {
+  return prisma.session.count({
+    where: {
+      ...otherSessions(userId, refreshToken),
+      expiresAt: { gt: new Date() },
+    },
+  })
+}
+
+export async function endOtherSessions(userId, refreshToken) {
+  await prisma.session.deleteMany({
+    where: otherSessions(userId, refreshToken),
+  })
+}
+
 export async function endSession(refreshToken) {
   if (!refreshToken) return
 

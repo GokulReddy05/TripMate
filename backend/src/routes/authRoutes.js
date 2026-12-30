@@ -5,13 +5,22 @@ import {
   googleCallback,
   googleLogin,
   login,
+  loginWithCode,
   logout,
   signup,
 } from '../controllers/authController.js'
-import { requireLogin } from '../middleware/auth.js'
-import { loginLimiter, signupLimiter } from '../middleware/rateLimits.js'
+import { requireFirstStep, requireLogin } from '../middleware/auth.js'
+import {
+  loginLimiter,
+  secretLimiter,
+  signupLimiter,
+} from '../middleware/rateLimits.js'
 import { validate } from '../middleware/validate.js'
-import { loginSchema, signupSchema } from '../schemas/authSchemas.js'
+import {
+  codeSchema,
+  loginSchema,
+  signupSchema,
+} from '../schemas/authSchemas.js'
 
 export const authRoutes = Router()
 
@@ -22,6 +31,13 @@ authRoutes.post(
   signup
 )
 authRoutes.post('/login', validate({ body: loginSchema }), loginLimiter, login)
+authRoutes.post(
+  '/login/code',
+  requireFirstStep,
+  validate({ body: codeSchema }),
+  secretLimiter,
+  loginWithCode
+)
 authRoutes.post('/logout', logout)
 authRoutes.get('/me', requireLogin, getMe)
 authRoutes.get('/options', getOptions)

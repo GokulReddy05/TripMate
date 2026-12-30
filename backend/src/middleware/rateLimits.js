@@ -7,6 +7,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000
 const limits = {
   api: 300,
   failedLogins: 5,
+  wrongSecrets: 5,
   signups: 10,
   ai: 10,
   chatMessages: 30,
@@ -47,6 +48,16 @@ export const loginLimiter = createLimiter({
   keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.body.email}`,
   skipSuccessfulRequests: true,
   requestWasSuccessful: (req, res) => res.statusCode !== 401,
+})
+
+// Wrong two-factor codes, and wrong passwords in the settings. Counted per
+// user, from any address. Runs after the login check.
+export const secretLimiter = createLimiter({
+  limit: limits.wrongSecrets,
+  message: 'Too many wrong tries. Please try again in 15 minutes.',
+  keyGenerator: (req) => req.user.id,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => ![401, 403].includes(res.statusCode),
 })
 
 // Counted per user, so one person can't use up the free AI limit.

@@ -9,9 +9,11 @@ import { apiLimiter } from './middleware/rateLimits.js'
 import { requestLog } from './middleware/requestLog.js'
 import { aiRoutes } from './routes/aiRoutes.js'
 import { authRoutes } from './routes/authRoutes.js'
+import { documentRoutes } from './routes/documentRoutes.js'
 import { healthRoutes } from './routes/healthRoutes.js'
 import { memoryRoutes } from './routes/memoryRoutes.js'
 import { profileRoutes } from './routes/profileRoutes.js'
+import { securityRoutes } from './routes/securityRoutes.js'
 import { tripRoutes } from './routes/tripRoutes.js'
 
 export const app = express()
@@ -29,8 +31,10 @@ app.use(cookieParser())
 
 app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/security', securityRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/trips', tripRoutes)
+app.use('/api/documents', documentRoutes)
 app.use('/api/memories', memoryRoutes)
 app.use('/api/ai', aiRoutes)
 

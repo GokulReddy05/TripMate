@@ -1,7 +1,9 @@
 import { env } from '../config/env.js'
 import {
+  clearCodeCookie,
   clearLoginCookies,
   readLoginCookies,
+  setCodeCookie,
   setGoogleCookie,
   setLoginCookies,
   takeGoogleCookie,
@@ -10,6 +12,7 @@ import { HttpError } from '../middleware/errors.js'
 import {
   getAccount,
   logIn,
+  logInWithCode,
   logInWithGoogle,
   signUp,
 } from '../services/authService.js'
@@ -27,9 +30,24 @@ export async function signup(req, res) {
   res.status(201).json({ user })
 }
 
+// Answers with the user, or that a two-factor code is needed first
 export async function login(req, res) {
-  const { user, session } = await logIn(req.body)
+  const { user, session, codeToken } = await logIn(req.body)
 
+  if (codeToken) {
+    setCodeCookie(res, codeToken)
+    res.json({ needsCode: true })
+    return
+  }
+
+  setLoginCookies(res, session)
+  res.json({ user })
+}
+
+export async function loginWithCode(req, res) {
+  const { user, session } = await logInWithCode(req.user.id, req.body.code)
+
+  clearCodeCookie(res)
   setLoginCookies(res, session)
   res.json({ user })
 }
@@ -96,7 +114,13 @@ export async function googleCallback(req, res) {
     }
 
     const googleUser = await getGoogleUser({ code, secrets, origin })
-    const { session } = await logInWithGoogle(googleUser)
+    const { session, codeToken } = await logInWithGoogle(googleUser)
+
+    if (codeToken) {
+      setCodeCookie(res, codeToken)
+      res.redirect(`${origin}/login?step=code`)
+      return
+    }
 
     setLoginCookies(res, session)
     res.redirect(origin)
