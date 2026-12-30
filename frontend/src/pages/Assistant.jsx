@@ -8,6 +8,7 @@ import {
 } from '../api/ai'
 import { removeNote } from '../api/notes'
 import ChatMessage from '../components/assistant/ChatMessage'
+import FlightResults from '../components/assistant/FlightResults'
 import HotelResults from '../components/assistant/HotelResults'
 import Robot from '../components/assistant/Robot'
 import TripChange from '../components/assistant/TripChange'
@@ -31,6 +32,7 @@ function getSuggestions(trip) {
   return [
     `What should I pack for ${place}?`,
     `Find me a good hotel in ${place}`,
+    `Find flights for my ${place} trip`,
     `What is still missing from my ${place} plan?`,
     `Add a good local dinner to day 1 in ${place}`,
   ]
@@ -52,9 +54,9 @@ const Assistant = () => {
   const [error, setError] = useState('')
   const [clearError, setClearError] = useState('')
   const [isClearing, setIsClearing] = useState(false)
-  // Hotels by the id of the answer they belong to. They are not saved, because
-  // prices soon go out of date.
-  const [hotelResults, setHotelResults] = useState({})
+  // { hotels, flights } by the id of the answer they belong to. They are not
+  // saved, because prices soon go out of date.
+  const [results, setResults] = useState({})
   // The newest change: { kind, before, trip, noteIds, isBusy, error }
   const [tripChange, setTripChange] = useState(null)
 
@@ -70,18 +72,18 @@ const Assistant = () => {
       })
   }, [])
 
-  const hasNewHotels = !pending && Boolean(hotelResults[messages?.at(-1)?.id])
+  const hasNewResults = !pending && Boolean(results[messages?.at(-1)?.id])
 
-  // Keep the newest message in view. Hotels are tall, so then the answer goes
-  // to the top with the hotels below it.
+  // Keep the newest message in view. Results are tall, so then the answer goes
+  // to the top with the results below it.
   useEffect(() => {
     const chat = chatRef.current
     if (!chat) return
 
-    chat.scrollTop = hasNewHotels
+    chat.scrollTop = hasNewResults
       ? lastMessageRef.current.offsetTop - 16
       : chat.scrollHeight
-  }, [messages, pending, tripChange, hasNewHotels])
+  }, [messages, pending, tripChange, hasNewResults])
 
   async function ask(text) {
     if (!text || pending || tripChange?.isBusy) return
@@ -91,13 +93,18 @@ const Assistant = () => {
     setError('')
 
     try {
-      const { messages: newMessages, change, hotels } = await sendMessage(text)
+      const {
+        messages: newMessages,
+        change,
+        hotels,
+        flights,
+      } = await sendMessage(text)
       setMessages((current) => [...current, ...newMessages])
       setTripChange(change)
-      if (hotels) {
-        setHotelResults((current) => ({
+      if (hotels || flights) {
+        setResults((current) => ({
           ...current,
-          [newMessages.at(-1).id]: hotels,
+          [newMessages.at(-1).id]: { hotels, flights },
         }))
       }
       if (change && change.kind !== 'delete') showTrip(change.trip)
@@ -252,7 +259,7 @@ const Assistant = () => {
 
                 <p className="mt-1 text-sm text-slate-500">
                   {isReady
-                    ? 'Ask about packing, food or places, find hotels, or let me plan and change your trips.'
+                    ? 'Ask about packing, food or places, find flights and hotels, or let me plan and change your trips.'
                     : 'Please come back later.'}
                 </p>
 
@@ -280,8 +287,11 @@ const Assistant = () => {
                   <ChatMessage role={message.role}>{message.text}</ChatMessage>
                 </div>
 
-                {hotelResults[message.id] && (
-                  <HotelResults {...hotelResults[message.id]} />
+                {results[message.id]?.flights && (
+                  <FlightResults {...results[message.id].flights} />
+                )}
+                {results[message.id]?.hotels && (
+                  <HotelResults {...results[message.id].hotels} />
                 )}
               </Fragment>
             ))}
@@ -345,11 +355,12 @@ const Assistant = () => {
             </summary>
 
             <p className="mt-1">
-              Your questions, trip names, places, dates, activities and
-              checklists are sent to an AI service (Google Gemini or Groq).
+              Your questions, home city, trip names, places, dates, activities
+              and checklists are sent to an AI service (Google Gemini or Groq).
               Google may use them to improve its products. Notes on your
               activities are never sent. Hotel searches send the place, dates
-              and number of guests to trivago. Check visas, prices and opening
+              and number of guests to trivago. Flight searches send the
+              airports, dates and number of travellers to Kiwi.com. Check visas, prices and opening
               hours with an official source.
             </p>
           </details>
