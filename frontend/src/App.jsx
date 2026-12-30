@@ -6,6 +6,7 @@ import TripDetails from './pages/TripDetails'
 import Assistant from './pages/Assistant'
 import Explore from './pages/Explore'
 import Itinerary from './pages/Itinerary'
+import Memories from './pages/Memories'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Login from './pages/Login'
@@ -29,6 +30,7 @@ const App = () => {
             <Route path='/trips/:tripId' element ={<TripDetails/>}/>
             <Route path='/itinerary' element ={<Itinerary/>}/>
             <Route path='/ai' element ={<Assistant/>}/>
+            <Route path='/memories' element ={<Memories/>}/>
             <Route path='/profile' element ={<Profile/>}/>
             <Route path='/settings' element ={<Settings/>}/>
           </Route>

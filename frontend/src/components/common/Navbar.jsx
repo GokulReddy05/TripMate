@@ -18,6 +18,7 @@ const navLinks = [
   { to: '/itinerary', label: 'Itinerary' },
   { to: '/ai', label: 'AI Assistant' },
   { to: '/trips', label: 'Trips' },
+  { to: '/memories', label: 'Memories' },
 ]
 
 const Navbar = () => {
