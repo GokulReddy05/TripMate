@@ -39,6 +39,7 @@ export const memorySchema = z
     takenOn: dateSchema,
     latitude: latitudeSchema.nullable(),
     longitude: longitudeSchema.nullable(),
+    isFavorite: z.boolean(),
   })
   .refine(hasWholePlace, placeError)
 

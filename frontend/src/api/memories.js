@@ -1,7 +1,7 @@
 import { callApi } from './client'
 
 // Photos of all trips, oldest first: { id, tripId, url, width, height, caption,
-// takenOn, latitude, longitude }. The url works for one hour.
+// takenOn, latitude, longitude, isFavorite }. The url works for one hour.
 export async function fetchMemories() {
   return (await callApi('/memories')).memories
 }
@@ -26,11 +26,11 @@ export async function uploadMemory(tripId, photo) {
 }
 
 export function changeMemory(memoryId, changes) {
-  const { caption, takenOn, latitude, longitude } = changes
+  const { caption, takenOn, latitude, longitude, isFavorite } = changes
 
   return callApi(`/memories/${memoryId}`, {
     method: 'PUT',
-    body: { caption, takenOn, latitude, longitude },
+    body: { caption, takenOn, latitude, longitude, isFavorite },
   })
 }
 

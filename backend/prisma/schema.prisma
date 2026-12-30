@@ -197,22 +197,23 @@ model AiItinerary {
 }
 
 model Memory {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  tripId    String   @map("trip_id") @db.Uuid
-  filePath  String   @unique @map("file_path")
-  sizeBytes Int      @map("size_bytes")
-  width     Int
-  height    Int
-  caption   String   @default("")
-  takenOn   DateTime @map("taken_on") @db.Date
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tripId     String   @map("trip_id") @db.Uuid
+  filePath   String   @unique @map("file_path")
+  sizeBytes  Int      @map("size_bytes")
+  width      Int
+  height     Int
+  caption    String   @default("")
+  takenOn    DateTime @map("taken_on") @db.Date
   // The place on the map: both, or neither
-  latitude  Float?
-  longitude Float?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  latitude   Float?
+  longitude  Float?
+  isFavorite Boolean  @default(false) @map("is_favorite")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   // A trip can only go after its files are gone
-  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: NoAction)
+  trip       Trip     @relation(fields: [tripId], references: [id], onDelete: NoAction)
 
   @@index([userId, takenOn])
   @@index([tripId, takenOn])

@@ -121,6 +121,7 @@ test('a photo can be added, changed and deleted', async () => {
     takenOn: '2027-01-09',
     latitude: 46.62,
     longitude: 8.04,
+    isFavorite: false,
   })
   assert.match(url, /for=3600/)
   assert.deepEqual(await list(), [memory])
@@ -131,6 +132,7 @@ test('a photo can be added, changed and deleted', async () => {
     takenOn: '2027-01-10',
     latitude: null,
     longitude: null,
+    isFavorite: true,
   }
   const path = `/memories/${memory.id}`
   assert.equal((await call(asha, 'PUT', path, changes)).status, 204)
@@ -183,12 +185,20 @@ test('wrong photos and details are refused before anything is stored', async () 
   assert.equal(files.size, stored)
 
   const [{ id }] = await list()
-  const change = { caption: '', takenOn: '2027-01-09', longitude: null }
-  const wrong = await call(asha, 'PUT', `/memories/${id}`, {
-    ...change,
-    latitude: 1,
-  })
-  assert.equal(wrong.status, 400)
+  const change = {
+    caption: '',
+    takenOn: '2027-01-09',
+    latitude: null,
+    longitude: null,
+    isFavorite: false,
+  }
+  const wrong = await Promise.all(
+    [{ latitude: 1 }, { isFavorite: 'yes' }, { isFavorite: undefined }].map(
+      (fields) =>
+        call(asha, 'PUT', `/memories/${id}`, { ...change, ...fields })
+    )
+  )
+  assert.deepEqual(statuses(wrong), [400, 400, 400])
 })
 
 test("nobody can reach another user's photos or trips", async () => {
@@ -199,6 +209,7 @@ test("nobody can reach another user's photos or trips", async () => {
     takenOn: '2027-01-09',
     latitude: null,
     longitude: null,
+    isFavorite: false,
   }
   const results = await Promise.all([
     upload(ravi),

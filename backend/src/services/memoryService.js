@@ -17,6 +17,7 @@ const memoryFields = {
   takenOn: true,
   latitude: true,
   longitude: true,
+  isFavorite: true,
 }
 
 // Each photo gets a private link, all in one request to the storage. The path
