@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [database design](#database-design).
+> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [system architecture](#system-architecture) and [database design](#database-design).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -135,6 +135,65 @@ TripMate/
 │       └── schemas/      Data rules
 └── docs/              Screenshots
 ```
+
+## System architecture
+
+TripMate is a client-server app. The React frontend gets all account data through the backend's REST API, and the backend is split into layers that each have one job. Only public things go straight to the browser: the place search, map images, airline logos and destination photos.
+
+```mermaid
+flowchart TB
+  browser["React app in the browser"]
+
+  subgraph backend["Backend: Node.js and Express"]
+    direction TB
+    guard["Global middleware<br/>security headers, rate limit, origin check"]
+    routes["Routes<br/>one file per area"]
+    checks["Route middleware<br/>login, validation, uploads"]
+    controllers["Controllers<br/>request in, response out"]
+    services["Services<br/>app logic and transactions"]
+    clients["Clients in lib<br/>database, storage, AI, travel data"]
+    guard --> routes --> checks --> controllers --> services --> clients
+  end
+
+  subgraph supabase["Supabase"]
+    db[("PostgreSQL")]
+    files[("Private file storage")]
+  end
+
+  ai["AI models<br/>Gemini, Groq"]
+  travel["Travel data<br/>trivago, Kiwi.com, Open-Meteo, Photon"]
+
+  browser -->|"JSON, HttpOnly cookies"| guard
+  clients -->|Prisma| db
+  clients --> files
+  clients --> ai
+  clients --> travel
+  files -.->|"links that expire"| browser
+```
+
+**What happens when a trip is saved**
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant M as Middleware
+  participant C as Controller
+  participant S as Service
+  participant D as PostgreSQL
+  B->>M: PUT /api/trips/:tripId with a login cookie
+  M->>M: Rate limit, origin, login, Zod validation
+  M->>C: Checked data and the user's id
+  C->>S: Save this trip for this user
+  S->>D: One transaction: trip, days, activities
+  D-->>S: Saved, or everything undone
+  S-->>C: The saved trip
+  C-->>B: 200 with the trip, or a clear error
+```
+
+- **Errors** from any layer end in one error handler, so every error has the same shape.
+- **Login** uses a short-lived JWT and a refresh token, both in HttpOnly, SameSite cookies.
+- **Files** go through the backend, which checks their size and type. The browser then opens them with a private link that expires.
+- **AI** never writes to the database. Its answers are checked against a schema first, and when one model is busy the next one answers.
 
 ## Database design
 
