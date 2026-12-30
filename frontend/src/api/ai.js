@@ -42,6 +42,42 @@ export async function askForIdeas({ destination, travelType, wishes, days }) {
   return data.itinerary
 }
 
+// Ideas for a free part of one day, ready to add to the trip
+export async function askForFreeTime(trip, date, freeTime) {
+  const { name, country } = toApiDestination(trip.destination)
+  const day = trip.days.find((item) => item.date === date)
+  const { itinerary } = await callApi('/ai/itineraries', {
+    method: 'POST',
+    body: {
+      destination: { name, country },
+      travelType: trip.travelType,
+      days: [
+        {
+          date,
+          // Notes can be private, so they are never sent
+          activities: (day?.activities ?? []).map(
+            ({ category, title, time }) => ({
+              category,
+              title,
+              time: time ?? '',
+            })
+          ),
+        },
+      ],
+      alreadyPlanned: trip.days
+        .filter((item) => item.date !== date)
+        .flatMap((item) => item.activities.map(({ title }) => title))
+        .slice(0, 500),
+      freeTime,
+    },
+  })
+
+  return itinerary.days[0].activities.map((activity) => ({
+    ...activity,
+    aiItineraryId: itinerary.id,
+  }))
+}
+
 // Earlier answers, newest first
 export async function fetchItineraries() {
   return (await callApi('/ai/itineraries')).itineraries

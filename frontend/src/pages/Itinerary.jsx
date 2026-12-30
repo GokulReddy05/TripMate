@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { CalendarDays, MapPin, Pencil, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { fetchIsAiReady } from '../api/ai'
 import { fetchWeather } from '../api/trips'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
 import DayWeather from '../components/trips/DayWeather'
+import FreeTime from '../components/trips/FreeTime'
 import TripNotes from '../components/trips/TripNotes'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
+import { getFreeTime } from '../utils/freeTime'
 import {
   addDays,
   calculateTripDays,
@@ -51,6 +54,14 @@ const Itinerary = () => {
     }
   }, [tripId])
 
+  const [isAiReady, setIsAiReady] = useState(false)
+
+  useEffect(() => {
+    fetchIsAiReady()
+      .then(setIsAiReady)
+      .catch(() => {})
+  }, [])
+
   // Ignore the weather of a trip that was open before
   const weather = loadedWeather?.tripId === tripId ? loadedWeather : null
 
@@ -73,6 +84,35 @@ const Itinerary = () => {
   const activities = sortByTime(
     trip?.days.find((day) => day.date === selectedDate)?.activities ?? []
   )
+
+  const now = new Date()
+  const freeTime =
+    selectedDate >= today
+      ? getFreeTime(activities, {
+          isFirstDay: selectedDate === tripDates[0],
+          isLastDay: selectedDate === tripDates.at(-1),
+          now:
+            selectedDate === today &&
+            `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+        })
+      : []
+
+  function showFreeTime(beforeId) {
+    const slot = freeTime.find((item) => item.beforeId === beforeId)
+
+    return (
+      slot && (
+        <FreeTime
+          key={`${trip.id} ${selectedDate} ${slot.from} ${slot.to}`}
+          trip={trip}
+          date={selectedDate}
+          from={slot.from}
+          to={slot.to}
+          isAiReady={isAiReady}
+        />
+      )
+    )
+  }
 
   const dayWeather = weather?.days?.find((day) => day.date === selectedDate)
 
@@ -229,13 +269,14 @@ const Itinerary = () => {
                     </p>
                   ) : (
                     activities.map((activity) => (
-                      <ActivityItem
-                        key={activity.id}
-                        activity={activity}
-                        isLarge
-                      />
+                      <Fragment key={activity.id}>
+                        {showFreeTime(activity.id)}
+                        <ActivityItem activity={activity} isLarge />
+                      </Fragment>
                     ))
                   )}
+
+                  {showFreeTime(null)}
                 </div>
               </section>
 
