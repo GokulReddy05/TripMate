@@ -28,6 +28,8 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
+- **Security:** change your password, log out other devices, and turn on two-factor authentication with any authenticator app, with recovery codes for a lost phone.
+- **Profile and settings:** nationality, gender and an encrypted passport number that is never sent to the AI. Choose your currency, time zone, and what the notification bell reminds you of.
 - **Responsive:** works on phones, tablets and desktops.
 
 ## Screenshots
@@ -72,6 +74,7 @@ Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in th
 ```bash
 cd backend
 npm install
+npm run data-key
 npm run check-env
 npm run db:generate
 npm run db:deploy
@@ -205,6 +208,8 @@ erDiagram
     USERS ||--o{ AI_ITINERARIES : "asks AI for"
     AI_ITINERARIES |o--o{ ACTIVITIES : suggested
     USERS ||--o{ CHAT_MESSAGES : "chats with AI"
+    USERS ||--o| TWO_FACTOR : "logs in with"
+    TWO_FACTOR ||--o{ RECOVERY_CODES : has
     TRIPS ||--o{ DAYS : has
     TRIPS ||--o{ CHECKLIST_ITEMS : has
     TRIPS ||--o{ TRIP_NOTES : has
@@ -226,9 +231,27 @@ erDiagram
         text about
         text travel_type
         text time_format
+        text nationality
+        text gender
+        text passport_number "encrypted"
+        text currency
+        text time_zone
+        boolean notify_trips
+        boolean notify_documents
+        boolean notify_to_dos
         timestamptz last_login_at
         timestamptz created_at
         timestamptz updated_at
+    }
+    TWO_FACTOR {
+        uuid user_id PK, FK
+        text secret "encrypted"
+        timestamptz confirmed_at
+        int last_step
+    }
+    RECOVERY_CODES {
+        uuid user_id PK, FK
+        text code_hash PK
     }
     SESSIONS {
         uuid id PK
@@ -338,6 +361,7 @@ erDiagram
 ```
 
 - **Passwords** are stored only as bcrypt hashes, and the database refuses anything else. Session tokens are stored as hashes too.
+- **Passport numbers and two-factor secrets** are encrypted with AES-256-GCM, using a key that only the backend has. The database refuses a passport number that is not encrypted. Recovery codes are stored as hashes, and each works once.
 - **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns. The link from an activity to its AI answer uses `ON DELETE SET NULL`, so the activity itself stays.
 - **A composite foreign key** makes sure a document or photo always has the same owner as its trip.
 - **Transactions** save a trip with its days and activities all together or not at all, and row locks keep two saves at once from mixing.
@@ -351,7 +375,7 @@ The tables follow third normal form (3NF), except where breaking it is worth it.
 | Form | Rule | In TripMate |
 | --- | --- | --- |
 | 1NF | One value per column, no repeating groups | A trip's days and a day's activities are rows in `days` and `activities`, not lists inside `trips`. Saved places are rows in `saved_places`, not a list in `users`. |
-| 2NF | Every column depends on the whole key | Only `saved_places` has a key of two columns, and `created_at` depends on both: this user saved this place. |
+| 2NF | Every column depends on the whole key | `saved_places` has a key of two columns, and `created_at` depends on both: this user saved this place. `recovery_codes` has nothing but its key. |
 | 3NF | Columns depend on the key and nothing else | An activity stores only its `day_id`. Its date is in `days` and its owner in `trips`, so each fact has one place to change. |
 
 Values that can be worked out are not stored: a trip's status, its number of days and the countdown come from its dates.
