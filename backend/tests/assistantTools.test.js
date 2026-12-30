@@ -191,6 +191,23 @@ test('the checklist can be changed', async () => {
   assert.equal(missing.change, null)
 })
 
+test('the assistant can add notes, which are easy to undo', async () => {
+  const { change, reply } = await ask([
+    {
+      notes: [
+        { kind: 'take', text: 'Warm gloves', isYourIdea: true },
+        { kind: 'todo', text: 'Call Mia', isYourIdea: false },
+      ],
+    },
+  ])
+  const { notes } = (await call('GET', `/trips/${trip.id}/notes`)).body
+
+  assert.match(reply, /- To take: Warm gloves\n- To do: Call Mia/)
+  assert.deepEqual(notes.map(({ id }) => id).sort(), change.noteIds.sort())
+  assert.equal(notes.find(({ text }) => text === 'Warm gloves').isFromAi, true)
+  assert.equal(notes.find(({ text }) => text === 'Call Mia').isFromAi, false)
+})
+
 test('a trip is created only for a place on the map', async () => {
   const request = {
     tripId: 'new',
