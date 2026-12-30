@@ -1,5 +1,11 @@
 import { Router } from 'express'
 import {
+  createDocument,
+  deleteDocument,
+  listDocuments,
+  openDocument,
+} from '../controllers/documentController.js'
+import {
   createNotes,
   deleteNote,
   listNotes,
@@ -16,8 +22,13 @@ import {
   updateTrip,
 } from '../controllers/tripController.js'
 import { requireLogin } from '../middleware/auth.js'
-import { aiLimiter } from '../middleware/rateLimits.js'
+import { aiLimiter, uploadLimiter } from '../middleware/rateLimits.js'
+import { readUpload } from '../middleware/upload.js'
 import { validate } from '../middleware/validate.js'
+import {
+  documentParamsSchema,
+  newDocumentSchema,
+} from '../schemas/documentSchemas.js'
 import {
   newNotesSchema,
   noteDoneSchema,
@@ -70,4 +81,25 @@ tripRoutes.delete(
   '/:tripId/notes/:noteId',
   validate({ params: noteParamsSchema }),
   deleteNote
+)
+
+// Passport, visa, tickets and bookings for the trip
+tripRoutes.get('/:tripId/documents', validate({ params }), listDocuments)
+tripRoutes.post(
+  '/:tripId/documents',
+  validate({ params }),
+  uploadLimiter,
+  readUpload,
+  validate({ body: newDocumentSchema }),
+  createDocument
+)
+tripRoutes.get(
+  '/:tripId/documents/:documentId/file',
+  validate({ params: documentParamsSchema }),
+  openDocument
+)
+tripRoutes.delete(
+  '/:tripId/documents/:documentId',
+  validate({ params: documentParamsSchema }),
+  deleteDocument
 )

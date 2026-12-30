@@ -22,9 +22,15 @@ function toDocument({ expiresOn, ...document }) {
   }
 }
 
-async function findFilePath(userId, documentId) {
+async function checkTrip(userId, tripId) {
+  if ((await prisma.trip.count({ where: { id: tripId, userId } })) === 0) {
+    throw new HttpError(404, 'trip_not_found', "We couldn't find this trip.")
+  }
+}
+
+async function findFilePath(userId, { tripId, documentId }) {
   const document = await prisma.document.findFirst({
-    where: { id: documentId, userId },
+    where: { id: documentId, tripId, userId },
     select: { filePath: true },
   })
 
@@ -39,9 +45,11 @@ async function findFilePath(userId, documentId) {
   return document.filePath
 }
 
-export async function listDocuments(userId) {
+export async function listDocuments(userId, tripId) {
+  await checkTrip(userId, tripId)
+
   const documents = await prisma.document.findMany({
-    where: { userId },
+    where: { userId, tripId },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: documentFields,
   })
@@ -49,12 +57,10 @@ export async function listDocuments(userId) {
   return documents.map(toDocument)
 }
 
-export async function addDocument(userId, { expiresOn, ...details }, file) {
-  const { tripId } = details
+export async function addDocument(userId, tripId, details, file) {
+  const { type, name, expiresOn } = details
 
-  if (tripId && !(await prisma.trip.count({ where: { id: tripId, userId } }))) {
-    throw new HttpError(404, 'trip_not_found', "We couldn't find this trip.")
-  }
+  await checkTrip(userId, tripId)
 
   if ((await prisma.document.count({ where: { userId } })) >= MAX_DOCUMENTS) {
     throw new HttpError(
@@ -73,8 +79,10 @@ export async function addDocument(userId, { expiresOn, ...details }, file) {
     return toDocument(
       await prisma.document.create({
         data: {
-          ...details,
           userId,
+          tripId,
+          type,
+          name,
           filePath,
           mimeType: file.mimeType,
           sizeBytes: file.bytes.length,
@@ -90,15 +98,17 @@ export async function addDocument(userId, { expiresOn, ...details }, file) {
   }
 }
 
-export async function getDocumentLink(userId, documentId) {
-  return createFileLink(await findFilePath(userId, documentId))
+export async function getDocumentLink(userId, params) {
+  return createFileLink(await findFilePath(userId, params))
 }
 
 // The file goes first. If that fails the document stays in the list, so the
 // user knows it still exists and can try again.
-export async function deleteDocument(userId, documentId) {
-  await removeFiles([await findFilePath(userId, documentId)])
-  await prisma.document.deleteMany({ where: { id: documentId, userId } })
+export async function deleteDocument(userId, params) {
+  await removeFiles([await findFilePath(userId, params)])
+  await prisma.document.deleteMany({
+    where: { id: params.documentId, userId },
+  })
 }
 
 // All documents of a user, or only those of one trip
