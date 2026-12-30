@@ -1,0 +1,60 @@
+// Activities only have a start time, so each one is counted as two hours
+const ACTIVITY_MINUTES = 2 * 60
+const MIN_FREE_MINUTES = 2 * 60
+const DAY_START = 9 * 60
+const DAY_END = 21 * 60
+
+function toMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number)
+
+  return hours * 60 + minutes
+}
+
+function toTime(minutes) {
+  const pad = (value) => String(value).padStart(2, '0')
+
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+}
+
+// The free parts of a day: [{ from, to, beforeId }]. beforeId is the activity
+// that comes next, or null at the end of the day. Give `now` ('HH:MM') when the
+// day is today, so that nothing in the past is offered.
+export function getFreeTime(sortedActivities, { isFirstDay, isLastDay, now }) {
+  const timed = sortedActivities.filter((activity) => activity.time)
+
+  // Without any times there is no telling when the user is free
+  if (timed.length === 0 && sortedActivities.length > 0) return []
+
+  const earliest = now ? Math.ceil(toMinutes(now) / 30) * 30 : 0
+  const slots = []
+  let freeFrom = DAY_START
+
+  timed.forEach(({ id, time }, index) => {
+    const start = toMinutes(time)
+
+    // Before the first plan of a trip people are usually still arriving
+    if (index > 0 || !isFirstDay) {
+      slots.push({
+        from: freeFrom,
+        to: Math.min(start, DAY_END),
+        beforeId: id,
+      })
+    }
+
+    freeFrom = Math.max(freeFrom, start + ACTIVITY_MINUTES)
+  })
+
+  // After the last plan of a trip they are on their way home
+  if (timed.length === 0 || !isLastDay) {
+    slots.push({ from: freeFrom, to: DAY_END, beforeId: null })
+  }
+
+  return slots
+    .map((slot) => ({ ...slot, from: Math.max(slot.from, earliest) }))
+    .filter(({ from, to }) => to - from >= MIN_FREE_MINUTES)
+    .map(({ from, to, beforeId }) => ({
+      from: toTime(from),
+      to: toTime(to),
+      beforeId,
+    }))
+}
