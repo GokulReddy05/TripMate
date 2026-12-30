@@ -2,8 +2,14 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../../context/useData'
 import { addToTrip, isInTrip } from '../../utils/bookings'
+import {
+  applyPlanFixes,
+  getFixKey,
+  getPlanFixes,
+} from '../../utils/planFixes'
 import { formatDayDate, formatTime } from '../../utils/tripDates'
 import FormDialog from '../common/FormDialog'
+import PlanFixes from '../trips/PlanFixes'
 
 // Shows what will be added to which trip. plans is [{ date, activity }].
 const AddToTripDialog = ({ plans, onAdded, onClose }) => {
@@ -19,13 +25,22 @@ const AddToTripDialog = ({ plans, onAdded, onClose }) => {
     .sort((a, b) => countFitting(b) - countFitting(a))
   const [tripId, setTripId] = useState(fittingTrips[0]?.id)
   const trip = fittingTrips.find(({ id }) => id === tripId)
+  // The rest of the plan has to fit the flights
+  const newTrip = trip && addToTrip(trip, plans)
+  const fixes = trip ? getPlanFixes(newTrip) : []
+  const [skipped, setSkipped] = useState([])
 
   async function handleSubmit() {
     setIsSaving(true)
     setError('')
 
     try {
-      await saveTrip(addToTrip(trip, plans))
+      await saveTrip(
+        applyPlanFixes(
+          newTrip,
+          fixes.filter((fix) => !skipped.includes(getFixKey(fix)))
+        )
+      )
       onAdded({
         tripId: trip.id,
         date: plans.find((plan) => isInTrip(trip, plan)).date,
@@ -96,6 +111,19 @@ const AddToTripDialog = ({ plans, onAdded, onClose }) => {
               </li>
             ))}
           </ul>
+
+          {fixes.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                These don't fit the flights, so they move too
+              </p>
+              <PlanFixes
+                fixes={fixes}
+                skipped={skipped}
+                onSkip={setSkipped}
+              />
+            </div>
+          )}
         </>
       )}
     </FormDialog>
