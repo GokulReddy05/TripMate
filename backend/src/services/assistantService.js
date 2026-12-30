@@ -204,7 +204,7 @@ const assistant = new StateGraph(State)
   .compile()
 
 // Nothing is saved when the AI doesn't answer. Returns the two new messages
-// and a change, or null: { kind, before, trip }. The kind is 'updated',
+// and a change, or null: { kind, before, trip, noteIds }. The kind is 'updated',
 // 'created', or 'delete' when the user still has to confirm it.
 export async function sendMessage(userId, text) {
   const askedAt = new Date()

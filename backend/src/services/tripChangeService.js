@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { findPlace } from '../lib/photon.js'
 import { HttpError } from '../middleware/errors.js'
+import { noteKindSchema, noteTextSchema } from '../schemas/noteSchemas.js'
 import {
   activitySchema,
   checklistSchema,
@@ -8,6 +9,7 @@ import {
   travelTypeSchema,
 } from '../schemas/tripSchemas.js'
 import { saveItinerary } from './itineraryService.js'
+import { addNotes } from './noteService.js'
 import { addTrip, changeTrip } from './tripService.js'
 
 const MAX_CHANGES = 50
@@ -89,6 +91,17 @@ export const changeRequestSchema = toObjectSchema({
       label: text,
     }),
   },
+  notes: {
+    type: 'array',
+    items: toObjectSchema({
+      kind: { type: 'string', enum: noteKindSchema.options },
+      text,
+      isYourIdea: {
+        type: 'boolean',
+        description: 'False when the user told you what to write',
+      },
+    }),
+  },
   newTrip: toObjectSchema({
     journeyName: text,
     place: { type: 'string', description: 'A town, region or island' },
@@ -146,15 +159,26 @@ const requestSchema = z.object({
       })
     )
     .default([]),
+  notes: z
+    .array(
+      z.object({
+        kind: noteKindSchema,
+        text: noteTextSchema,
+        isYourIdea: z.boolean(),
+      })
+    )
+    .max(20)
+    .default([]),
 })
 
 const NEW_TRIP = 'new'
 
-export function hasRequest({ tripId, changes, dates, checklist }) {
+export function hasRequest({ tripId, changes, dates, checklist, notes }) {
   return Boolean(
     tripId === NEW_TRIP ||
       changes?.length ||
       checklist?.length ||
+      notes?.length ||
       dates?.startDate ||
       dates?.endDate
   )
@@ -297,7 +321,7 @@ export async function prepareRequest(answer, { tripIds, activityIds }) {
 
   if (!parsed.success) throw notUnderstood()
 
-  const { changes, dates, checklist } = parsed.data
+  const { changes, dates, checklist, notes } = parsed.data
   const isNew = answer.tripId === NEW_TRIP
   const tripId = tripIds.get(answer.tripId)
 
@@ -311,6 +335,7 @@ export async function prepareRequest(answer, { tripIds, activityIds }) {
     // A new trip already has its dates
     dates: isNew ? { startDate: '', endDate: '', movePlan: false } : dates,
     checklist,
+    notes,
     changes: changes.map((change) => {
       if (change.action === 'add') return change
 
@@ -433,10 +458,32 @@ export async function applyRequest(tx, userId, request, model) {
     }
   )
 
+  const notes =
+    request.notes.length > 0
+      ? await addNotes(
+          tx,
+          userId,
+          trip.id,
+          request.notes.map(({ kind, text, isYourIdea }) => ({
+            kind,
+            text,
+            isFromAi: isYourIdea,
+          }))
+        )
+      : []
+
   return {
     kind: created ? 'created' : 'updated',
     before: created ? null : before,
     trip,
-    summary: [...summary, ...changes.map(describeChange)],
+    // Needed to undo them
+    noteIds: notes.map(({ id }) => id),
+    summary: [
+      ...summary,
+      ...changes.map(describeChange),
+      ...notes.map(
+        ({ kind, text }) => `${kind === 'take' ? 'To take' : 'To do'}: ${text}`
+      ),
+    ],
   }
 }

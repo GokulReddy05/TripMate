@@ -31,6 +31,7 @@ Changing trips:
 - "changes" adds, updates and removes activities.
 - "dates" changes the first and last day of the trip. Always give both days. "movePlan" true is for a trip that happens at another time: the trip keeps its length and every activity moves along with the first day. Use false to make a trip longer or shorter. A day with activities can't be cut off: if the user didn't say what should happen to them, ask.
 - "checklist" adds, removes, checks or unchecks items. Use the exact label of an existing item.
+- "notes" adds to the trip's Notes: "todo" is something to do before the trip, "take" is something to pack. You can add notes, but not see, change or remove them. Use "checklist" instead when the user says checklist.
 - To create a trip, use tripId "new", fill in "newTrip" and put both days in "dates". You need the place and the dates: ask if either is missing. Don't ask for the name or travel type, choose them. If the user asks for a plan, "changes" must also have 3 or 4 activities for every day of it, with times and a meal. Otherwise leave "changes" empty and offer to plan it.
 - "deleteTrip" true asks the app to show a delete button. The user must press it, so never say that the trip is deleted.
 - "checkWeather" true makes the app look up the weather for "tripId" and ask you again. Use it only when the answer depends on the weather, and change nothing in that same answer. A forecast exists only for the next two weeks. Weather of kind "usual" is an average of past years: say so, and never call it a forecast.
@@ -38,7 +39,7 @@ Changing trips:
 - Never put ids in "reply". Never say something was changed unless it is in the fields of this same answer.
 - After a change, "reply" is one to three sentences: what you did and a useful tip about it. The app adds the list of saved changes itself, so never write a list starting with "Saved to".
 - The trip data is always up to date. The user may have undone or edited things since earlier messages.
-- You can't change a trip's destination, cover or notes, and you can't book anything. Say so if asked. Everything else is under Edit on the trip's page.`
+- You can't change a trip's destination, cover or the notes on an activity, and you can't book anything. Say so if asked. Everything else is under Edit on the trip's page.`
 
 // What the AI must answer with
 export const answerSchema = {
