@@ -7,6 +7,7 @@ import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
 import DayWeather from '../components/trips/DayWeather'
+import TripNotes from '../components/trips/TripNotes'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
 import {
@@ -194,42 +195,46 @@ const Itinerary = () => {
               })}
             </div>
 
-            {/* Selected day */}
-            <section className="mt-2 rounded-3xl bg-white px-6 py-5 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900">
-                    Day {tripDates.indexOf(selectedDate) + 1}
-                  </h2>
+            <div className="mt-2 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+              {/* Selected day */}
+              <section className="min-w-0 rounded-3xl bg-white px-6 py-5 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">
+                      Day {tripDates.indexOf(selectedDate) + 1}
+                    </h2>
 
-                  <p className="mt-1 text-xs font-medium text-slate-600">
-                    {activities.length}{' '}
-                    {activities.length === 1 ? 'Activity' : 'Activities'}
-                  </p>
+                    <p className="mt-1 text-xs font-medium text-slate-600">
+                      {activities.length}{' '}
+                      {activities.length === 1 ? 'Activity' : 'Activities'}
+                    </p>
+                  </div>
+
+                  {/* Weather */}
+                  {dayWeather && <DayWeather weather={dayWeather} />}
+
+                  {weather?.error && (
+                    <p className="max-w-48 text-right text-xs text-slate-500">
+                      {weather.error}
+                    </p>
+                  )}
                 </div>
 
-                {/* Weather */}
-                {dayWeather && <DayWeather weather={dayWeather} />}
+                <div className="mt-2">
+                  {activities.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-slate-500">
+                      Nothing planned for this day yet.
+                    </p>
+                  ) : (
+                    activities.map((activity) => (
+                      <ActivityItem key={activity.id} activity={activity} />
+                    ))
+                  )}
+                </div>
+              </section>
 
-                {weather?.error && (
-                  <p className="max-w-48 text-right text-xs text-slate-500">
-                    {weather.error}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-2">
-                {activities.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-slate-500">
-                    Nothing planned for this day yet.
-                  </p>
-                ) : (
-                  activities.map((activity) => (
-                    <ActivityItem key={activity.id} activity={activity} />
-                  ))
-                )}
-              </div>
-            </section>
+              <TripNotes key={trip.id} tripId={trip.id} />
+            </div>
           </>
         )}
       </main>
