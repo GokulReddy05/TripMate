@@ -64,12 +64,11 @@ async function tryModel({ ask, name }, question, parse) {
 
 // The only way the app asks an AI. Moves on to the next model until one
 // answers.
-async function askAnyModel(question, parse) {
+async function askAnyModel(question, parse, startedAt) {
   if (!isAiReady) {
     throw new HttpError(503, 'ai_not_ready', "AI isn't set up yet.")
   }
 
-  const startedAt = Date.now()
   let wasBusy = false
 
   for (const model of getOrder()) {
@@ -97,15 +96,17 @@ async function askAnyModel(question, parse) {
 
 // Returns the model and `data`, an object in the shape of `schema` (JSON
 // Schema, where every field is required). Check it before using it: AI answers
-// can be wrong. Messages are [{ role: 'user' | 'assistant', text }].
+// can be wrong. Messages are [{ role: 'user' | 'assistant', text }]. Questions
+// that belong together share one startedAt, and so one time limit.
 export async function askForData({
   instructions,
   messages,
   schema,
   maxTokens = 16_000,
+  startedAt = Date.now(),
 }) {
   const question = { instructions, messages, schema, maxTokens }
-  const { answer, model } = await askAnyModel(question, JSON.parse)
+  const { answer, model } = await askAnyModel(question, JSON.parse, startedAt)
 
   return { data: answer, model }
 }
