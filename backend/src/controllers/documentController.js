@@ -9,6 +9,12 @@ export async function listDocuments(req, res) {
   res.json({ documents })
 }
 
+export async function listExpiringDocuments(req, res) {
+  res.json({
+    documents: await documentService.listExpiringDocuments(req.user.id),
+  })
+}
+
 export async function createDocument(req, res) {
   const document = await documentService.addDocument(
     req.user.id,

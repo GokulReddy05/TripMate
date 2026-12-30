@@ -227,6 +227,31 @@ test('a passport belongs to its trip only, and goes with it', async () => {
   assert.equal(filesOf(asha).length, 1)
 })
 
+test('documents that run out are listed for trips that are not over', async () => {
+  const trip = await newTrip(asha)
+  await upload(asha, {
+    trip,
+    type: 'visa',
+    name: 'Runs out',
+    expiresOn: '2027-02-01',
+  })
+  const get = async (user) =>
+    (await call(user, 'GET', '/documents/expiring')).body.documents
+  const names = async (user) => (await get(user)).map(({ name }) => name)
+
+  assert.ok((await names(asha)).includes('Runs out'))
+  assert.deepEqual(await names(ravi), [])
+
+  await prisma.trip.update({
+    where: { id: trip },
+    data: { startDate: new Date('2020-01-01'), endDate: new Date('2020-01-02') },
+  })
+  assert.equal((await names(asha)).includes('Runs out'), false)
+
+  // The next test counts what is left
+  assert.equal((await call(asha, 'DELETE', `/trips/${trip}`)).status, 204)
+})
+
 test('deleting all data deletes every file', async () => {
   assert.equal(filesOf(asha).length, 1)
   assert.equal((await call(asha, 'DELETE', '/profile/data')).status, 204)

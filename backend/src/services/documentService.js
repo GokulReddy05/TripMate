@@ -58,6 +58,23 @@ export async function listDocuments(userId, tripId) {
   return documents.map(toDocument)
 }
 
+// Those that run out, for trips that aren't over yet. A day is added, because
+// it can still be yesterday where the user is.
+export async function listExpiringDocuments(userId) {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const documents = await prisma.document.findMany({
+    where: {
+      userId,
+      expiresOn: { not: null },
+      trip: { endDate: { gte: new Date(yesterday.toISOString().slice(0, 10)) } },
+    },
+    orderBy: [{ expiresOn: 'asc' }, { id: 'asc' }],
+    select: documentFields,
+  })
+
+  return documents.map(toDocument)
+}
+
 export async function addDocument(userId, tripId, details, file) {
   const { type, name, expiresOn } = details
 
