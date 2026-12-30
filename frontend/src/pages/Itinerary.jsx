@@ -1,12 +1,23 @@
 import { Fragment, useEffect, useState } from 'react'
-import { CalendarDays, Luggage, MapPin, Pencil, Plus } from 'lucide-react'
+import {
+  BedDouble,
+  CalendarDays,
+  Luggage,
+  MapPin,
+  Pencil,
+  Plane,
+  Plus,
+} from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchIsAiReady } from '../api/ai'
+import { fetchDocuments } from '../api/documents'
 import { fetchWeather } from '../api/trips'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
+import BookingDialog from '../components/trips/BookingDialog'
+import BookingFiles from '../components/trips/BookingFiles'
 import DayWeather from '../components/trips/DayWeather'
 import TripEssentials from '../components/essentials/TripEssentials'
 import FreeTime from '../components/trips/FreeTime'
@@ -27,6 +38,11 @@ import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
 const tabs = [
   { value: 'plan', label: 'Day Plan', icon: CalendarDays },
   { value: 'essentials', label: 'Essentials', icon: Luggage },
+]
+
+const bookingButtons = [
+  { kind: 'flight', label: 'Add Flight', icon: Plane },
+  { kind: 'hotel', label: 'Add Hotel', icon: BedDouble },
 ]
 
 const Itinerary = () => {
@@ -60,6 +76,39 @@ const Itinerary = () => {
       isCurrent = false
     }
   }, [tripId])
+
+  // Tickets and hotel bookings, which can be deleted in the Essentials tab
+  const [loadedDocuments, setLoadedDocuments] = useState(null)
+  // 'flight' or 'hotel' while one is being added
+  const [newBooking, setNewBooking] = useState(null)
+
+  useEffect(() => {
+    if (!tripId || tab !== 'plan') return
+
+    let isCurrent = true
+
+    fetchDocuments(tripId)
+      .then((list) => ({ tripId, list }))
+      .catch((error) => ({ tripId, list: [], error: error.message }))
+      .then((result) => {
+        if (isCurrent) setLoadedDocuments(result)
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [tripId, tab])
+
+  // Ignore the documents of a trip that was open before
+  const documents = loadedDocuments?.tripId === tripId ? loadedDocuments : null
+
+  function handleUploaded(document) {
+    setLoadedDocuments((current) =>
+      current?.tripId === document.tripId
+        ? { ...current, list: [...current.list, document] }
+        : current
+    )
+  }
 
   const [isAiReady, setIsAiReady] = useState(false)
 
@@ -300,6 +349,29 @@ const Itinerary = () => {
                       )}
                     </div>
 
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {bookingButtons.map(({ kind, label, icon: Icon }) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => setNewBooking(kind)}
+                          className="flex items-center gap-1.5 rounded-xl border border-indigo-500 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50"
+                        >
+                          <Icon size={16} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {documents?.error && (
+                      <p
+                        role="alert"
+                        className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+                      >
+                        Your tickets could not be loaded. {documents.error}
+                      </p>
+                    )}
+
                     <div className="mt-2">
                       {activities.length === 0 ? (
                         <p className="py-10 text-center text-sm text-slate-500">
@@ -309,7 +381,16 @@ const Itinerary = () => {
                         activities.map((activity) => (
                           <Fragment key={activity.id}>
                             {showFreeTime(activity.id)}
-                            <ActivityItem activity={activity} isLarge />
+                            <ActivityItem activity={activity} isLarge>
+                              {documents && !documents.error && (
+                                <BookingFiles
+                                  activity={activity}
+                                  trip={trip}
+                                  documents={documents.list}
+                                  onUploaded={handleUploaded}
+                                />
+                              )}
+                            </ActivityItem>
                           </Fragment>
                         ))
                       )}
@@ -320,6 +401,16 @@ const Itinerary = () => {
 
                   <TripNotes key={trip.id} tripId={trip.id} />
                 </div>
+
+                {newBooking && (
+                  <BookingDialog
+                    kind={newBooking}
+                    trip={trip}
+                    date={selectedDate}
+                    onUploaded={handleUploaded}
+                    onClose={() => setNewBooking(null)}
+                  />
+                )}
               </>
             )}
           </>
