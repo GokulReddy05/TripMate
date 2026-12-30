@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { guessCurrency } from '../lib/currency.js'
 import { findPlace } from '../lib/photon.js'
 import { searchHotels } from '../lib/trivago.js'
 import { HttpError } from '../middleware/errors.js'
@@ -21,18 +22,6 @@ const markets = {
   SGD: 'SG',
   AED: 'AE',
 }
-const currencyByTimeZone = [
-  [/^Asia\/(Kolkata|Calcutta)$/, 'INR'],
-  [/^Europe\/London$/, 'GBP'],
-  [/^Europe\/Zurich$/, 'CHF'],
-  [/^Europe\//, 'EUR'],
-  [/^Australia\//, 'AUD'],
-  [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax)$/, 'CAD'],
-  [/^Asia\/Tokyo$/, 'JPY'],
-  [/^Asia\/Singapore$/, 'SGD'],
-  [/^Asia\/Dubai$/, 'AED'],
-]
-
 const needs = [
   'freeCancellation',
   'breakfastIncluded',
@@ -144,10 +133,7 @@ export async function findHotels(request, { trip, timeZone }) {
   const search = searchSchema.parse(request)
   const stay = getStay(search, trip)
   const place = await getPlace(search, trip)
-  const currency =
-    search.currency ??
-    currencyByTimeZone.find(([zone]) => zone.test(timeZone))?.[1] ??
-    'USD'
+  const currency = search.currency ?? guessCurrency(timeZone)
   const guests = Math.min(
     search.guests || (trip?.travelType === 'Solo' ? 1 : 2),
     MAX_GUESTS
