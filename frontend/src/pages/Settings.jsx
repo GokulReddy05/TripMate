@@ -196,7 +196,7 @@ const Settings = () => {
           isBusy={isDeleting}
           onConfirm={handleDeleteAll}
         >
-          Your trips, saved places, AI chat, AI ideas, profile details and
+          Your trips, documents, saved places, AI chat, AI ideas, profile details and
           settings will be removed. Your account and name stay. This can't be undone.
         </ConfirmDialog>
       </main>

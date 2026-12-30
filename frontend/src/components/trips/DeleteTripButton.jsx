@@ -48,8 +48,8 @@ const DeleteTripButton = ({ trip }) => {
         isBusy={isDeleting}
         onConfirm={handleDelete}
       >
-        "{trip.journeyName}" and its itinerary will be removed. This can't
-        be undone.
+        "{trip.journeyName}" with its itinerary and documents will be
+        removed. This can't be undone.
       </ConfirmDialog>
     </>
   )
