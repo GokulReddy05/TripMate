@@ -1,5 +1,12 @@
 import { Router } from 'express'
 import {
+  createNotes,
+  deleteNote,
+  listNotes,
+  suggestNotes,
+  updateNote,
+} from '../controllers/noteController.js'
+import {
   createTrip,
   deleteTrip,
   getTrip,
@@ -9,7 +16,13 @@ import {
   updateTrip,
 } from '../controllers/tripController.js'
 import { requireLogin } from '../middleware/auth.js'
+import { aiLimiter } from '../middleware/rateLimits.js'
 import { validate } from '../middleware/validate.js'
+import {
+  newNotesSchema,
+  noteDoneSchema,
+  noteParamsSchema,
+} from '../schemas/noteSchemas.js'
 import {
   checklistSchema,
   newTripSchema,
@@ -33,4 +46,28 @@ tripRoutes.put(
   '/:tripId/checklist',
   validate({ params, body: checklistSchema }),
   updateChecklist
+)
+
+// What to do before the trip and what to take
+tripRoutes.get('/:tripId/notes', validate({ params }), listNotes)
+tripRoutes.post(
+  '/:tripId/notes',
+  validate({ params, body: newNotesSchema }),
+  createNotes
+)
+tripRoutes.post(
+  '/:tripId/notes/suggestions',
+  validate({ params }),
+  aiLimiter,
+  suggestNotes
+)
+tripRoutes.patch(
+  '/:tripId/notes/:noteId',
+  validate({ params: noteParamsSchema, body: noteDoneSchema }),
+  updateNote
+)
+tripRoutes.delete(
+  '/:tripId/notes/:noteId',
+  validate({ params: noteParamsSchema }),
+  deleteNote
 )

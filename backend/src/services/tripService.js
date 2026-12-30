@@ -131,7 +131,7 @@ function lockUser(tx, userId) {
   return tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`
 }
 
-async function lockTrip(tx, userId, tripId) {
+export async function lockTrip(tx, userId, tripId) {
   const rows = await tx.$queryRaw`
     SELECT id FROM trips
     WHERE id = ${tripId}::uuid AND user_id = ${userId}::uuid
