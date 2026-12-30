@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   CalendarDays,
+  CircleCheck,
   Globe,
   Heart,
   Luggage,
@@ -10,20 +11,32 @@ import { Link } from 'react-router-dom'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
+import PassportField from '../components/account/PassportField'
+import SelectField from '../components/common/SelectField'
 import DestinationCard from '../components/explore/DestinationCard'
+import { useAuth } from '../context/useAuth'
 import { useData } from '../context/useData'
 import { useFavorites } from '../context/useFavorites'
+import { countries as allCountries, getCountryName } from '../data/countries'
 import { destinations } from '../data/destinations'
-import { calculateTripDays } from '../utils/tripDates'
-import { getTripStats } from '../utils/tripInfo'
+import { calculateTripDays, formatDate } from '../utils/tripDates'
+import { getTripStats, getTripStatus } from '../utils/tripInfo'
 
 const inputStyle =
   'mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-normal text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400'
 
+const genders = ['Female', 'Male', 'Non-binary', 'Other'].map((gender) => ({
+  value: gender,
+  label: gender,
+}))
+
 const Profile = () => {
-  const { trips, profile, updateProfile } = useData()
+  const { user } = useAuth()
+  const { trips, profile, today, updateProfile } = useData()
   const { favorites, toggleFavorite } = useFavorites()
   const [form, setForm] = useState(profile)
+  // Null keeps the saved number
+  const [passportNumber, setPassportNumber] = useState(null)
   const [message, setMessage] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -35,6 +48,12 @@ const Profile = () => {
 
   const stats = [
     { label: 'Trips', value: trips.length, icon: Luggage },
+    {
+      label: 'Completed',
+      value: trips.filter((trip) => getTripStatus(trip, today) === 'Completed')
+        .length,
+      icon: CircleCheck,
+    },
     { label: 'Countries', value: countries.size, icon: Globe },
     {
       label: 'Travel Days',
@@ -52,6 +71,18 @@ const Profile = () => {
         0
       ),
       icon: MapPin,
+    },
+    { label: 'Saved', value: favorites.length, icon: Heart },
+  ]
+
+  const details = [
+    { label: 'Email', value: user.email },
+    { label: 'Joined', value: formatDate(profile.joinedAt.slice(0, 10)) },
+    { label: 'Nationality', value: getCountryName(profile.nationality) },
+    { label: 'Gender', value: profile.gender },
+    {
+      label: 'Passport',
+      value: profile.passportEnding && `••••••${profile.passportEnding}`,
     },
   ]
 
@@ -71,6 +102,9 @@ const Profile = () => {
       name: form.name.trim(),
       homeCity: form.homeCity.trim(),
       about: form.about.trim(),
+      nationality: form.nationality,
+      gender: form.gender,
+      ...(passportNumber !== null && { passportNumber }),
     }
 
     if (!newProfile.name) {
@@ -83,11 +117,12 @@ const Profile = () => {
 
     try {
       await updateProfile(newProfile)
+      setPassportNumber(null)
       setMessage({ type: 'success', text: 'Your profile is saved.' })
     } catch (error) {
       setMessage({
         type: 'error',
-        text: `Your profile was not saved. ${error.message}`,
+        text: `Your profile was not saved. ${error.getFieldError?.('passportNumber') ?? error.message}`,
       })
     }
 
@@ -129,7 +164,26 @@ const Profile = () => {
               </p>
             )}
 
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <dl className="mt-5 divide-y divide-slate-100 border-t border-slate-100 text-left text-sm">
+              {details.map(({ label, value }) => (
+                <div key={label} className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500">{label}</dt>
+                  <dd
+                    className={`min-w-0 break-words text-right ${
+                      value ? 'font-medium text-slate-800' : 'text-slate-400'
+                    }`}
+                  >
+                    {value || 'Not added'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className="mt-4 text-left text-sm font-bold text-slate-900">
+              Account summary
+            </h3>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
               {stats.map((stat) => {
                 const StatIcon = stat.icon
 
@@ -185,6 +239,47 @@ const Profile = () => {
                   className={inputStyle}
                 />
               </label>
+
+              <SelectField
+                name="nationality"
+                label="Nationality"
+                empty="Not added"
+                options={allCountries}
+                value={form.nationality}
+                onChange={handleChange}
+              />
+
+              <SelectField
+                name="gender"
+                label="Gender"
+                empty="Prefer not to say"
+                options={genders}
+                value={form.gender}
+                onChange={handleChange}
+              />
+
+              <PassportField
+                ending={profile.passportEnding}
+                value={passportNumber}
+                onChange={(number) => {
+                  setPassportNumber(number)
+                  setMessage(null)
+                }}
+                className={inputStyle}
+              />
+
+              <div className="min-w-0 text-sm font-semibold text-slate-600">
+                <label htmlFor="profile-email">Email</label>
+                <input
+                  id="profile-email"
+                  value={user.email}
+                  readOnly
+                  className={`${inputStyle} bg-slate-50 text-slate-500`}
+                />
+                <p className="mt-1.5 text-xs font-normal text-slate-500">
+                  You log in with this, so it can't be changed here.
+                </p>
+              </div>
 
               <label className="text-sm font-semibold text-slate-600 sm:col-span-2">
                 About you
