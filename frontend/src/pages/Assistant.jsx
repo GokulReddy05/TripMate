@@ -12,9 +12,7 @@ import HotelResults from '../components/assistant/HotelResults'
 import Robot from '../components/assistant/Robot'
 import TripChange from '../components/assistant/TripChange'
 import ConfirmDialog from '../components/common/ConfirmDialog'
-import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
-import PageHeader from '../components/common/PageHeader'
 import { useData } from '../context/useData'
 import { getNextTrip } from '../utils/tripInfo'
 
@@ -194,27 +192,22 @@ const Assistant = () => {
   const isEmpty = messages?.length === 0 && !pending
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    // The chat fills the window, so this page has no footer
+    <div className="flex h-dvh min-h-[30rem] flex-col bg-white">
       <Navbar />
 
-      <main className="mx-4 my-8 sm:mx-6 lg:mx-10">
-        <PageHeader
-          title="Your"
-          accent="Assistant"
-          description="Ask about packing, food or places, find hotels, or let me plan and change your trips."
-        />
+      <main className="flex min-h-0 flex-1 flex-col">
+        {/* The robot sits on the line above the chat */}
+        <header className="shrink-0 border-b border-slate-200">
+          <div className="mx-auto flex max-w-5xl items-end justify-between gap-3 px-4 pt-3 sm:px-6">
+            <div className="flex min-w-0 items-end gap-4">
+              <Robot isThinking={Boolean(pending)} />
 
-        {/* The robot sits on the top edge of the card */}
-        <div className="mr-6 mt-2 flex justify-end sm:-mt-14 sm:mr-10">
-          <Robot isThinking={Boolean(pending)} />
-        </div>
-
-        <section className="rounded-3xl bg-white px-4 py-5 shadow-sm sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
-              <Sparkles size={20} className="text-indigo-600" />
-              Travel Chat
-            </h2>
+              <h1 className="flex flex-wrap items-center gap-x-2 pb-3 text-2xl font-bold text-slate-900 sm:text-4xl">
+                Your
+                <span className="caveat text-indigo-500">Assistant</span>
+              </h1>
+            </div>
 
             {messages?.length > 0 && (
               <button
@@ -224,23 +217,25 @@ const Assistant = () => {
                   dialogRef.current.showModal()
                 }}
                 disabled={Boolean(pending)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
+                className="mb-3 flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
               >
                 <Trash size={15} />
                 Delete Chat
               </button>
             )}
           </div>
+        </header>
 
-          {/* Messages. "relative" keeps the hidden screen reader labels inside,
-              or they would add empty space below the footer. */}
-          <div
-            ref={chatRef}
-            role="log"
-            aria-label="Chat"
-            tabIndex={0}
-            className="relative mt-4 h-[50vh] min-h-72 space-y-4 overflow-y-auto rounded-2xl border border-slate-200 p-4"
-          >
+        {/* Messages. "relative" keeps the hidden screen reader labels inside,
+            or they would make the page longer than the window. */}
+        <div
+          ref={chatRef}
+          role="log"
+          aria-label="Chat"
+          tabIndex={0}
+          className="relative min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-4 px-4 py-5 sm:px-6">
             {messages === null && (
               <p className="py-10 text-center text-sm text-slate-500">
                 Loading your chat...
@@ -248,16 +243,16 @@ const Assistant = () => {
             )}
 
             {isEmpty && (
-              <div className="flex min-h-full flex-col items-center justify-center text-center">
+              <div className="flex flex-1 flex-col items-center justify-center text-center">
                 <Sparkles size={36} className="text-indigo-600" />
 
-                <h3 className="mt-4 text-xl font-bold text-slate-900">
+                <h2 className="mt-4 text-xl font-bold text-slate-900">
                   {isReady ? 'Where shall we start?' : "AI isn't set up yet"}
-                </h3>
+                </h2>
 
                 <p className="mt-1 text-sm text-slate-500">
                   {isReady
-                    ? 'Ask anything about travel, or try one of these.'
+                    ? 'Ask about packing, food or places, find hotels, or let me plan and change your trips.'
                     : 'Please come back later.'}
                 </p>
 
@@ -310,18 +305,20 @@ const Assistant = () => {
               </>
             )}
           </div>
+        </div>
 
+        <div className="mx-auto w-full max-w-5xl shrink-0 px-4 pb-3 sm:px-6">
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+              className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
             >
               {error}
             </p>
           )}
 
           {/* Question */}
-          <form onSubmit={handleSubmit} className="mt-4 flex gap-3">
+          <form onSubmit={handleSubmit} className="flex gap-3">
             <input
               aria-label="Your question"
               placeholder="Ask a question or change your trip"
@@ -341,16 +338,22 @@ const Assistant = () => {
             </button>
           </form>
 
-          <p className="mt-3 text-xs text-slate-500">
-            AI can be wrong, so check visas, prices and opening hours with an
-            official source. Your questions, trip names, places, dates,
-            activities and checklists are sent to an AI service (Google Gemini
-            or Groq). Google may use them to improve its products. Notes on
-            your activities are never sent. Hotel searches send the place,
-            dates and number of guests to trivago. Please don't type passport
-            or card numbers here.
-          </p>
-        </section>
+          <details className="mt-2 text-xs text-slate-500">
+            <summary className="cursor-pointer">
+              AI can be wrong. Don't type passport or card numbers.{' '}
+              <span className="font-medium text-indigo-600">What is sent?</span>
+            </summary>
+
+            <p className="mt-1">
+              Your questions, trip names, places, dates, activities and
+              checklists are sent to an AI service (Google Gemini or Groq).
+              Google may use them to improve its products. Notes on your
+              activities are never sent. Hotel searches send the place, dates
+              and number of guests to trivago. Check visas, prices and opening
+              hours with an official source.
+            </p>
+          </details>
+        </div>
 
         <ConfirmDialog
           ref={dialogRef}
@@ -376,8 +379,6 @@ const Assistant = () => {
           can't be undone.
         </ConfirmDialog>
       </main>
-
-      <Footer />
     </div>
   )
 }
