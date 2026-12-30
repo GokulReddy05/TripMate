@@ -13,6 +13,7 @@
     "pretest": "node scripts/prepare-test-db.mjs",
     "test": "node --import ./scripts/use-test-db.mjs --test --test-concurrency=4 \"tests/*.test.js\"",
     "check-env": "node scripts/check-env.mjs",
+    "storage:setup": "node scripts/setup-storage.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy"
@@ -22,6 +23,7 @@
     "@langchain/langgraph": "^1.8.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@supabase/storage-js": "2.121.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",

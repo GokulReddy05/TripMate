@@ -1,4 +1,5 @@
-// Load this before the app to use the test database instead of the real one:
+// Load this before the app to use the test database and the test bucket instead
+// of the real ones:
 // node --import ./scripts/use-test-db.mjs ...
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +8,8 @@ const TEST_DATABASE = 'tripmate_test'
 const envFile = fileURLToPath(new URL('../.env', import.meta.url))
 
 if (existsSync(envFile)) process.loadEnvFile(envFile)
+
+process.env.DOCUMENTS_BUCKET = 'documents-test'
 
 for (const name of ['DATABASE_URL', 'DIRECT_URL']) {
   if (!process.env[name]) throw new Error(`${name} is missing in backend/.env`)
