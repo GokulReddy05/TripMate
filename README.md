@@ -14,6 +14,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **AI itinerary:** AI fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
 - **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. It can also do things for you: create a trip, plan it, change its dates, activities and checklist, and move plans to the days with better weather. Every change is checked by the backend, listed in the chat and can be undone. Deleting a trip always needs your own click. The chat is kept in your account until you delete it.
 - **Hotel search:** ask the assistant for a hotel and it searches trivago for your trip's place and dates. You get real hotels with photo, rating, price and a link to the booking site. The AI only chooses from what was found, so it can't invent a hotel or a price.
+- **Flight search:** ask for flights and the assistant searches Kiwi.com from your home city for your trip's dates. You see airlines, times, stops, the price and a booking link, plus a link to compare on Google Flights. TripMate never takes payments.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -41,6 +42,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
 | Hotels | [trivago MCP](https://mcp.trivago.com/docs) (public, for personal and non-commercial use) |
+| Flights | [Kiwi.com MCP](https://mcp.kiwi.com) (public, no key) |
 | Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
@@ -270,12 +272,14 @@ The assistant is a small LangGraph graph. The AI never touches the database: it 
 flowchart LR
   question([Question]) --> think[Think]
   think -->|needs the weather| weather[Check weather] --> think
+  think -->|needs hotels| hotels[Search trivago] --> think
+  think -->|needs flights| flights[Search Kiwi.com] --> think
   think --> save[Check and save]
   save -->|refused, once| think
   save --> answer([Answer])
 ```
 
-One question uses three AI calls at most, and usually one.
+One question uses five AI calls at most, and usually one or two.
 
 ## Roadmap
 
@@ -286,8 +290,9 @@ One question uses three AI calls at most, and usually one.
 - [x] Trips saved to your account
 - [x] AI-generated itineraries
 - [x] AI travel assistant that can plan and change your trips
-- [ ] Hotel suggestions based on live availability
-- [ ] Private storage for travel documents
+- [x] Hotel suggestions based on live availability
+- [x] Flight search with real prices
+- [x] Private storage for travel documents
 - [ ] Memories page with photos pinned on a map
 
 ## Author
