@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom'
 import tripPreview from '../../assets/images/trip-preview.png'
 import { formatMonth } from '../../utils/memoryInfo'
 import { formatDate } from '../../utils/tripDates'
+import TripStatusBadge from '../trips/TripStatusBadge'
 
 const THUMBNAILS = 4
 const arrow =
@@ -74,7 +75,10 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
           <p className="caveat break-words text-lg leading-6 text-indigo-600">
             {trip.journeyName}
           </p>
-          <p className="text-xs text-slate-600">{formatMonth(trip.startDate)}</p>
+          <p className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+            {formatMonth(trip.startDate)}
+            <TripStatusBadge trip={trip} />
+          </p>
         </div>
 
         <button
