@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma.js'
 import { deleteDocuments } from './documentService.js'
+import { deleteMemories } from './memoryService.js'
 
 const profileFields = {
   name: true,
@@ -47,6 +48,7 @@ export async function removePlace(userId, placeId) {
 // Empties the account but keeps it, so the user can start again
 export async function deleteData(userId) {
   await deleteDocuments(userId)
+  await deleteMemories(userId)
 
   await prisma.$transaction([
     prisma.trip.deleteMany({ where: { userId } }),
