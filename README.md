@@ -19,7 +19,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Weather:** each day shows the forecast for the next two weeks. Later days show what is usual for that date, from the past five years, and are labelled that way.
 - **Free time:** the itinerary shows when you are probably free, and AI can suggest three nearby things to fill it.
 - **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
-- **Essentials:** keep your passport, visa, tickets, hotel bookings and insurance with your trip. Files are in a private storage bucket, open only for their owner through a link that lasts one minute, and are never sent to the AI. You are warned when a passport or visa runs out too early.
+- **Essentials:** a tab on the itinerary for that trip's passport, visa, tickets, hotel bookings and insurance. Files are in a private storage bucket, open only for their owner through a link that lasts one minute, and are never sent to the AI. You are warned when a passport or visa runs out too early.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -143,7 +143,7 @@ erDiagram
     TRIPS ||--o{ CHECKLIST_ITEMS : has
     TRIPS ||--o{ TRIP_NOTES : has
     USERS ||--o{ DOCUMENTS : keeps
-    TRIPS |o--o{ DOCUMENTS : needs
+    TRIPS ||--o{ DOCUMENTS : needs
     DAYS ||--o{ ACTIVITIES : has
 
     USERS {
@@ -224,7 +224,7 @@ erDiagram
     DOCUMENTS {
         uuid id PK
         uuid user_id FK
-        uuid trip_id FK "empty for passport and visa"
+        uuid trip_id FK
         text type
         text name
         text file_path UK
