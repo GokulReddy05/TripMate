@@ -10,6 +10,7 @@ const limits = {
   signups: 10,
   ai: 10,
   chatMessages: 30,
+  uploads: 30,
 }
 
 function createLimiter({ limit, message, ...options }) {
@@ -52,6 +53,13 @@ export const loginLimiter = createLimiter({
 export const aiLimiter = createLimiter({
   limit: limits.ai,
   message: "You've used the AI a lot. Please try again in 15 minutes.",
+  keyGenerator: (req) => req.user.id,
+})
+
+// Counted per user. Runs before the file is read.
+export const uploadLimiter = createLimiter({
+  limit: limits.uploads,
+  message: "You've uploaded a lot. Please try again in 15 minutes.",
   keyGenerator: (req) => req.user.id,
 })
 
