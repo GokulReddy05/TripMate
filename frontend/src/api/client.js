@@ -14,13 +14,16 @@ export class ApiError extends Error {
 }
 
 export async function callApi(path, { method = 'GET', body } = {}) {
+  // The browser sets the type of a form with a file itself
+  const isForm = body instanceof FormData
   let response
 
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body && { 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
+      headers:
+        body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: isForm ? body : body && JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, {
