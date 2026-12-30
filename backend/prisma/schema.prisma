@@ -81,6 +81,8 @@ model Trip {
   documents   Document[]
   memories    Memory[]
 
+  // For the foreign keys that check the owner too
+  @@unique([id, userId])
   @@index([userId, startDate])
   @@map("trips")
 }
@@ -155,8 +157,8 @@ model Document {
   expiresOn DateTime? @map("expires_on") @db.Date
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // A trip can only go after its files are gone
-  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: NoAction)
+  // The owner of the trip too. A trip can only go after its files are gone.
+  trip      Trip      @relation(fields: [tripId, userId], references: [id, userId], onDelete: NoAction)
 
   @@index([userId, createdAt])
   @@index([tripId, createdAt])
@@ -212,8 +214,8 @@ model Memory {
   isFavorite Boolean  @default(false) @map("is_favorite")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // A trip can only go after its files are gone
-  trip       Trip     @relation(fields: [tripId], references: [id], onDelete: NoAction)
+  // The owner of the trip too. A trip can only go after its files are gone.
+  trip       Trip     @relation(fields: [tripId, userId], references: [id, userId], onDelete: NoAction)
 
   @@index([userId, takenOn])
   @@index([tripId, takenOn])
