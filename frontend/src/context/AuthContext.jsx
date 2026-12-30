@@ -26,8 +26,20 @@ const AuthProvider = ({ children }) => {
     }
   }, [])
 
+  // Returns whether a two-factor code is needed to finish
   async function logIn(details) {
     const data = await callApi('/auth/login', { method: 'POST', body: details })
+    if (data.needsCode) return true
+
+    setUser(data.user)
+    return false
+  }
+
+  async function logInWithCode(details) {
+    const data = await callApi('/auth/login/code', {
+      method: 'POST',
+      body: details,
+    })
     setUser(data.user)
   }
 
@@ -45,7 +57,7 @@ const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext value={{ user, isLoading, logIn, signUp, logOut }}>
+    <AuthContext value={{ user, isLoading, logIn, logInWithCode, signUp, logOut }}>
       {children}
     </AuthContext>
   )
