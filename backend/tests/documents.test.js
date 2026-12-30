@@ -45,16 +45,18 @@ function call(user, method, path, body) {
   return api.request(method, `/api${path}`, { body, cookie })
 }
 
-function upload(user, fields, content = PDF) {
+const docsPath = (rest = '', trip = tripId) => `/trips/${trip}/documents${rest}`
+
+function upload(user, { trip, ...fields }, content = PDF) {
   const form = new FormData()
   for (const [name, value] of Object.entries(fields)) form.append(name, value)
   if (content) form.append('file', new Blob([content]), 'my passport.pdf')
 
-  return call(user, 'POST', '/documents', form)
+  return call(user, 'POST', docsPath('', trip), form)
 }
 
-const list = async (user = asha) =>
-  (await call(user, 'GET', '/documents')).body.documents
+const list = async (trip) =>
+  (await call(asha, 'GET', docsPath('', trip))).body.documents
 const filesOf = (user) =>
   [...files.keys()].filter((path) => path.startsWith(user.id))
 const newTrip = async (user) =>
@@ -97,7 +99,7 @@ test('a document can be uploaded, opened and deleted', async () => {
   assert.equal(res.status, 201)
   assert.deepEqual(document, {
     id: document.id,
-    tripId: null,
+    tripId,
     type: 'passport',
     name: 'My passport',
     mimeType: 'application/pdf',
@@ -111,12 +113,12 @@ test('a document can be uploaded, opened and deleted', async () => {
   assert.doesNotMatch(path, /passport/)
   assert.equal(files.get(path), 'application/pdf')
 
-  const opened = await call(asha, 'GET', `/documents/${document.id}/file`)
+  const opened = await call(asha, 'GET', docsPath(`/${document.id}/file`))
   assert.equal(opened.status, 302)
   assert.match(opened.headers.get('location'), /documents-test\/.+for=60/)
   assert.equal(opened.headers.get('cache-control'), 'no-store')
 
-  const gone = await call(asha, 'DELETE', `/documents/${document.id}`)
+  const gone = await call(asha, 'DELETE', docsPath(`/${document.id}`))
   assert.equal(gone.status, 204)
   assert.deepEqual(await list(), [])
   assert.deepEqual(filesOf(asha), [])
@@ -130,37 +132,35 @@ test('wrong files and details are refused before anything is stored', async () =
     upload(asha, { type: 'secret', name: 'Visa' }),
     upload(asha, { type: 'visa', name: ' ' }),
     upload(asha, { ...visa, expiresOn: '2027-02-31' }),
-    // Visas are for every trip, and tickets for one
-    upload(asha, { ...visa, tripId }),
-    upload(asha, { type: 'ticket', name: 'Train' }),
-    call(asha, 'POST', '/documents', visa),
+    upload(asha, { ...visa, trip: 'not-a-trip' }),
+    call(asha, 'POST', docsPath(), visa),
     upload(asha, visa, PDF + 'a'.repeat(10 * 1024 * 1024)),
     upload(asha, visa, PDF + 'a'.repeat(12 * 1024 * 1024)),
   ])
 
   assert.deepEqual(
     results.map(({ status }) => status),
-    [400, 400, 400, 400, 400, 400, 400, 400, 413, 413]
+    [400, 400, 400, 400, 400, 400, 400, 413, 413]
   )
   assert.equal(files.size, 0)
 })
 
 test("nobody can reach another user's documents or trips", async () => {
   const { document } = (
-    await upload(asha, { type: 'ticket', name: 'Train', tripId })
+    await upload(asha, { type: 'ticket', name: 'Train' })
   ).body
   const results = await Promise.all([
-    upload(ravi, { type: 'ticket', name: 'Train', tripId }),
-    call(ravi, 'GET', `/documents/${document.id}/file`),
-    call(ravi, 'DELETE', `/documents/${document.id}`),
+    call(ravi, 'GET', docsPath()),
+    upload(ravi, { type: 'ticket', name: 'Train' }),
+    call(ravi, 'GET', docsPath(`/${document.id}/file`)),
+    call(ravi, 'DELETE', docsPath(`/${document.id}`)),
     call(ravi, 'DELETE', `/trips/${tripId}`),
   ])
 
   assert.deepEqual(
     results.map(({ status }) => status),
-    [404, 404, 404, 404]
+    [404, 404, 404, 404, 404]
   )
-  assert.deepEqual(await list(ravi), [])
   assert.deepEqual(await list(), [document])
   assert.equal(filesOf(asha).length, 1)
 })
@@ -170,7 +170,7 @@ test('nothing is lost or left behind when the storage is down', async () => {
   isStorageDown = true
   const results = await Promise.all([
     upload(asha, { type: 'visa', name: 'Visa' }),
-    call(asha, 'DELETE', `/documents/${before[0].id}`),
+    call(asha, 'DELETE', docsPath(`/${before[0].id}`)),
     call(asha, 'DELETE', `/trips/${tripId}`),
     call(asha, 'DELETE', '/profile/data'),
   ])
@@ -182,30 +182,38 @@ test('nothing is lost or left behind when the storage is down', async () => {
   assert.deepEqual(await list(), before)
 })
 
-test('files go with their trip, but passports stay', async () => {
-  await upload(asha, { type: 'passport', name: 'Passport' })
+test('a passport belongs to its trip only, and goes with it', async () => {
+  const otherTrip = await newTrip(asha)
+  const passport = { type: 'passport', name: 'Passport' }
+  const { document } = (await upload(asha, { ...passport, trip: otherTrip }))
+    .body
+
+  assert.deepEqual(await list(otherTrip), [document])
+  assert.ok((await list()).every(({ id }) => id !== document.id))
+
+  // Not even its owner can reach it through another trip
+  const wrongTrip = docsPath(`/${document.id}`)
+  assert.equal((await call(asha, 'GET', `${wrongTrip}/file`)).status, 404)
+  assert.equal((await call(asha, 'DELETE', wrongTrip)).status, 404)
 
   assert.equal((await call(asha, 'DELETE', `/trips/${tripId}`)).status, 204)
-  assert.deepEqual(
-    (await list()).map(({ name }) => name),
-    ['Passport']
-  )
+  assert.deepEqual(await list(otherTrip), [document])
   assert.equal(filesOf(asha).length, 1)
 })
 
 test('deleting all data deletes every file', async () => {
-  const hotelTrip = await newTrip(asha)
-  await upload(asha, { type: 'hotel', name: 'Hotel', tripId: hotelTrip })
-
+  assert.equal(filesOf(asha).length, 1)
   assert.equal((await call(asha, 'DELETE', '/profile/data')).status, 204)
-  assert.deepEqual(await list(), [])
   assert.deepEqual(filesOf(asha), [])
+  assert.equal(await prisma.document.count({ where: { userId: asha.id } }), 0)
 })
 
 test('a user can keep 40 documents', async () => {
+  const trip = await newTrip(ravi)
   await prisma.document.createMany({
     data: Array.from({ length: 40 }, (_, index) => ({
       userId: ravi.id,
+      tripId: trip,
       type: 'visa',
       name: 'Visa',
       filePath: `${ravi.id}/${index}.pdf`,
@@ -214,6 +222,6 @@ test('a user can keep 40 documents', async () => {
     })),
   })
 
-  assert.equal((await upload(ravi, { type: 'visa', name: 'x' })).status, 409)
+  assert.equal((await upload(ravi, { type: 'visa', name: 'x', trip })).status, 409)
   assert.deepEqual(filesOf(ravi), [])
 })
