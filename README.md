@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [roadmap](#roadmap).
+> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [database design](#database-design).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -300,20 +300,6 @@ flowchart LR
 ```
 
 One question uses five AI calls at most, and usually one or two.
-
-## Roadmap
-
-- [x] Trip planner, trips and itinerary
-- [x] Home page with countdown and checklist
-- [x] Explore, profile and settings
-- [x] Backend API, database and secure login
-- [x] Trips saved to your account
-- [x] AI-generated itineraries
-- [x] AI travel assistant that can plan and change your trips
-- [x] Hotel suggestions based on live availability
-- [x] Flight search with real prices
-- [x] Private storage for travel documents
-- [x] Memories page with photos pinned on a map
 
 ## Author
 
