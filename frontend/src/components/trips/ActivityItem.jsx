@@ -1,17 +1,13 @@
-import { MapPin } from 'lucide-react'
 import { useData } from '../../context/useData'
-import { activityCategories } from '../../data/activityCategories'
+import { isHotel } from '../../utils/bookings'
 import { formatTime } from '../../utils/tripDates'
+import ActivityIcon from './ActivityIcon'
 import AiLabel from './AiLabel'
 
-// isLarge is for pages where the activities are the main content
-const ActivityItem = ({ activity, isLarge = false }) => {
+// isLarge is for pages where the activities are the main content. Children go
+// under the notes.
+const ActivityItem = ({ activity, isLarge = false, children }) => {
   const { timeFormat } = useData().profile
-
-  const ActivityIcon =
-    activityCategories.find(
-      (category) => category.name === activity.category
-    )?.icon || MapPin
 
   return (
     <div
@@ -32,7 +28,7 @@ const ActivityItem = ({ activity, isLarge = false }) => {
           isLarge ? 'h-12 w-12 rounded-xl' : 'h-9 w-9 rounded-lg'
         }`}
       >
-        <ActivityIcon size={isLarge ? 22 : 17} className="text-indigo-600" />
+        <ActivityIcon activity={activity} size={isLarge ? 22 : 17} />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -49,8 +45,12 @@ const ActivityItem = ({ activity, isLarge = false }) => {
             isLarge ? 'mt-0.5 text-sm' : 'text-xs'
           }`}
         >
-          {[activity.category, activity.notes].filter(Boolean).join(' • ')}
+          {[isHotel(activity) ? 'Hotel' : activity.category, activity.notes]
+            .filter(Boolean)
+            .join(' • ')}
         </p>
+
+        {children}
       </div>
 
       {activity.aiItineraryId && <AiLabel />}

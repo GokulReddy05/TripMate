@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  MapPin,
   MoreVertical,
   Plus,
   SquarePen,
@@ -11,6 +10,7 @@ import { useState } from 'react'
 import { useData } from '../../context/useData'
 import { activityCategories } from '../../data/activityCategories'
 import { addDays, formatDayDate, formatTime } from '../../utils/tripDates'
+import ActivityIcon from './ActivityIcon'
 import AiLabel from './AiLabel'
 
 const ItineraryContent = ({
@@ -294,13 +294,6 @@ const ItineraryContent = ({
             {day.activities.map(
               (tripActivity, index) => {
 
-                const ActivityIcon =
-                  activityCategories.find(
-                    (category) =>
-                      category.name ===
-                      tripActivity.category
-                  )?.icon || MapPin
-
                 return (
                   <div
                     key={tripActivity.id}
@@ -341,8 +334,8 @@ const ItineraryContent = ({
 
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                         <ActivityIcon
+                          activity={tripActivity}
                           size={17}
-                          className="text-indigo-600"
                         />
                       </div>
 
