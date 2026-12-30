@@ -241,5 +241,5 @@ test('found hotels are shown even when the AI stops answering', async () => {
   })
 
   assert.equal(hotels.hotels.length, 1)
-  assert.match(reply, /price for your dates/)
+  assert.match(reply, /found for your dates/)
 })
