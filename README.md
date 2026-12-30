@@ -15,6 +15,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. It can also do things for you: create a trip, plan it, change its dates, activities and checklist, and move plans to the days with better weather. Every change is checked by the backend, listed in the chat and can be undone. Deleting a trip always needs your own click. The chat is kept in your account until you delete it.
 - **Hotel search:** ask the assistant for a hotel and it searches trivago for your trip's place and dates. You get real hotels with photo, rating, price and a link to the booking site. The AI only chooses from what was found, so it can't invent a hotel or a price.
 - **Flight search:** ask for flights and the assistant searches Kiwi.com from your home city for your trip's dates. You see airlines, times, stops, the price and a booking link, plus a link to compare on Google Flights. TripMate never takes payments.
+- **Flights and hotels in your plan:** add a search result to your trip with one button, or add something you booked elsewhere. Upload the ticket or booking right there. It opens from your day plan and is kept in Essentials.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
