@@ -12,7 +12,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
 - **AI itinerary:** AI fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
-- **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. Ask it to add, move or remove activities and it changes your itinerary. Every change is checked by the backend, listed in the chat and can be undone. The chat is kept in your account until you delete it.
+- **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. It can also do things for you: create a trip, plan it, change its dates, activities and checklist, and move plans to the days with better weather. Every change is checked by the backend, listed in the chat and can be undone. Deleting a trip always needs your own click. The chat is kept in your account until you delete it.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -40,7 +40,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
-| AI | Gemini and Groq (free models), with structured output checked with Zod |
+| AI | [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) for the assistant, with Gemini and Groq (free models) and structured output checked with Zod |
 | Maps (planned) | Leaflet, OpenStreetMap |
 
 ## Getting started
@@ -230,6 +230,21 @@ erDiagram
 - **Check and unique constraints** protect the data even if the app has a bug.
 - **Row level security** is on for every table, and only the backend can reach the app's data.
 
+## How the assistant works
+
+The assistant is a small LangGraph graph. The AI never touches the database: it says what should change, and the backend checks and saves it in one transaction.
+
+```mermaid
+flowchart LR
+  question([Question]) --> think[Think]
+  think -->|needs the weather| weather[Check weather] --> think
+  think --> save[Check and save]
+  save -->|refused, once| think
+  save --> answer([Answer])
+```
+
+One question uses three AI calls at most, and usually one.
+
 ## Roadmap
 
 - [x] Trip planner, trips and itinerary
@@ -238,7 +253,7 @@ erDiagram
 - [x] Backend API, database and secure login
 - [x] Trips saved to your account
 - [x] AI-generated itineraries
-- [x] AI travel assistant that can change your itinerary
+- [x] AI travel assistant that can plan and change your trips
 - [ ] Hotel suggestions based on live availability
 - [ ] Private storage for travel documents
 - [ ] Memories page with photos pinned on a map
