@@ -24,7 +24,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Free time:** the itinerary shows when you are probably free, and AI can suggest three nearby things to fill it.
 - **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
 - **Essentials:** a tab on the itinerary for that trip's passport, visa, tickets, hotel bookings and insurance. Files are in a private storage bucket, open only for their owner through a link that lasts one minute, and are never sent to the AI. You are warned when a passport or visa runs out too early.
-- **Memories:** photos from your trips by day, and as pins on a map. The date and place come from the photo itself when it has them, and you can change both. The browser makes a smaller copy without hidden camera details before uploading. Photos are in a private bucket and are never sent to the AI.
+- **Memories:** every completed trip is pinned on a world map by itself, with its photos, notes, dates and highlights. Zoom in to see where each photo was taken. The date and place come from the photo itself when it has them, and you can change both. The browser makes a smaller copy without hidden camera details before uploading. Photos are in a private bucket and are never sent to the AI.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -52,7 +52,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Files | Supabase Storage (private buckets) |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
 | AI | [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) for the assistant, with Gemini and Groq (free models) and structured output checked with Zod |
-| Maps | Leaflet, OpenStreetMap |
+| Maps | Leaflet, OpenFreeMap (Natural Earth), OpenStreetMap |
 
 ## Getting started
 
@@ -254,6 +254,7 @@ erDiagram
         date taken_on
         float latitude
         float longitude
+        boolean is_favorite
         timestamptz created_at
     }
     TRIP_NOTES {
