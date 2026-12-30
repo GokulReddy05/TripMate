@@ -343,6 +343,24 @@ erDiagram
 - **Check and unique constraints** protect the data even if the app has a bug.
 - **Row level security** is on for every table, and only the backend can reach the app's data.
 
+### Normalization
+
+The tables follow third normal form (3NF), except where breaking it is worth it.
+
+| Form | Rule | In TripMate |
+| --- | --- | --- |
+| 1NF | One value per column, no repeating groups | A trip's days and a day's activities are rows in `days` and `activities`, not lists inside `trips`. Saved places are rows in `saved_places`, not a list in `users`. |
+| 2NF | Every column depends on the whole key | Only `saved_places` has a key of two columns, and `created_at` depends on both: this user saved this place. |
+| 3NF | Columns depend on the key and nothing else | An activity stores only its `day_id`. Its date is in `days` and its owner in `trips`, so each fact has one place to change. |
+
+Values that can be worked out are not stored: a trip's status, its number of days and the countdown come from its dates.
+
+**Where it is denormalized on purpose**
+
+- `ai_itineraries.days` is JSONB. It is a copy of what the AI answered, which is always read whole and never edited. Ideas the user keeps become normal rows in `activities`.
+- `documents` and `memories` store `user_id`, although `trip_id` already leads to the owner. This checks the owner and lists all of a user's photos without a join. The backend sets both from a trip it has checked.
+- `trips` keeps its own copy of the place name, country and coordinates. They come from an outside search, so a later change there can't alter a saved trip.
+
 ## How the assistant works
 
 The assistant is a small LangGraph graph. The AI never touches the database: it says what should change, and the backend checks and saves it in one transaction.
