@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import { ArrowRight, Image } from 'lucide-react'
 import tripPreview from '../../assets/images/trip-preview.png'
 import { formatDate } from '../../utils/tripDates'
-import { VisitedStamp } from './Stamps'
 
 const RecentTrips = ({ trips, selectedId, onOpen }) => {
   const listRef = useRef(null)
@@ -22,7 +21,7 @@ const RecentTrips = ({ trips, selectedId, onOpen }) => {
       <h2 className="px-1 text-sm font-bold text-slate-900">Recent Trips</h2>
 
       <ul ref={listRef} className="mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {trips.map(({ id, trip, photos, image, color, country, isVisited }) => (
+        {trips.map(({ id, trip, photos, image, color }) => (
           <li key={id} className="w-64 shrink-0">
             <button
               type="button"
@@ -37,18 +36,13 @@ const RecentTrips = ({ trips, selectedId, onOpen }) => {
               <img
                 src={image ?? tripPreview}
                 alt=""
-                className="h-20 w-16 shrink-0 rounded-lg object-cover"
+                className="size-16 shrink-0 rounded-lg object-cover"
               />
 
-              <span className="flex min-w-0 flex-1 flex-col">
-                {isVisited && (
-                  <span className="self-end">
-                    <VisitedStamp text={country || 'Visited'} color={color} />
-                  </span>
-                )}
+              <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
                 <span
                   style={{ color }}
-                  className="mt-auto truncate text-sm font-bold"
+                  className="truncate text-sm font-bold"
                 >
                   {trip.journeyName}
                 </span>
