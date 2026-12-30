@@ -20,6 +20,17 @@ model User {
   about           String        @default("")
   travelType      String        @default("Couple") @map("travel_type")
   timeFormat      String        @default("24h") @map("time_format")
+  // A country code such as IN. Empty when not set, like the ones below.
+  nationality     String        @default("")
+  gender          String        @default("")
+  // Encrypted, see src/lib/encryption.js
+  passportNumber  String?       @map("passport_number")
+  // Empty for these two means the same as the user's device
+  currency        String        @default("")
+  timeZone        String        @default("") @map("time_zone")
+  notifyTrips     Boolean       @default(true) @map("notify_trips")
+  notifyDocuments Boolean       @default(true) @map("notify_documents")
+  notifyToDos     Boolean       @default(true) @map("notify_to_dos")
   lastLoginAt     DateTime?     @map("last_login_at") @db.Timestamptz
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -30,8 +41,33 @@ model User {
   aiItineraries   AiItinerary[]
   documents       Document[]
   memories        Memory[]
+  twoFactor       TwoFactor?
 
   @@map("users")
+}
+
+// The authenticator app of a user. Only counts once it is confirmed.
+model TwoFactor {
+  userId        String         @id @map("user_id") @db.Uuid
+  // Encrypted, see src/lib/encryption.js
+  secret        String
+  confirmedAt   DateTime?      @map("confirmed_at") @db.Timestamptz
+  // The 30 seconds of the last used code, so no code works twice
+  lastStep      Int            @default(0) @map("last_step")
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes RecoveryCode[]
+
+  @@map("two_factor")
+}
+
+// Only hashes. A row goes when its code is used.
+model RecoveryCode {
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  twoFactor TwoFactor @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, codeHash])
+  @@map("recovery_codes")
 }
 
 // One row for each device a user is logged in on
