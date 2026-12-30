@@ -90,12 +90,17 @@ export async function fetchMessages() {
 // Returns the saved question and its answer. When the user asked for a change,
 // `change` has its kind ('updated', 'created', or 'delete' when the user still
 // has to confirm it), the trip, how an updated trip was before, and the ids of
-// new notes.
+// new notes. `hotels` is null, or { stay, hotels } after a search.
 export async function sendMessage(text) {
-  const data = await callApi('/ai/messages', { method: 'POST', body: { text } })
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
+  const data = await callApi('/ai/messages', {
+    method: 'POST',
+    body: { text, timeZone },
+  })
 
   return {
     messages: data.messages,
+    hotels: data.hotels,
     change: data.change && {
       kind: data.change.kind,
       before: data.change.before && fromApi(data.change.before),

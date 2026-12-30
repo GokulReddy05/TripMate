@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Send, Sparkles, Trash } from 'lucide-react'
 import {
   fetchIsAiReady,
@@ -8,6 +8,7 @@ import {
 } from '../api/ai'
 import { removeNote } from '../api/notes'
 import ChatMessage from '../components/assistant/ChatMessage'
+import HotelResults from '../components/assistant/HotelResults'
 import Robot from '../components/assistant/Robot'
 import TripChange from '../components/assistant/TripChange'
 import ConfirmDialog from '../components/common/ConfirmDialog'
@@ -31,6 +32,7 @@ function getSuggestions(trip) {
 
   return [
     `What should I pack for ${place}?`,
+    `Find me a good hotel in ${place}`,
     `What is still missing from my ${place} plan?`,
     `Add a good local dinner to day 1 in ${place}`,
   ]
@@ -39,6 +41,7 @@ function getSuggestions(trip) {
 const Assistant = () => {
   const { trips, showTrip, saveTrip, saveChecklist, deleteTrip } = useData()
   const chatRef = useRef(null)
+  const lastMessageRef = useRef(null)
   const dialogRef = useRef(null)
   const deleteDialogRef = useRef(null)
 
@@ -51,6 +54,9 @@ const Assistant = () => {
   const [error, setError] = useState('')
   const [clearError, setClearError] = useState('')
   const [isClearing, setIsClearing] = useState(false)
+  // Hotels by the id of the answer they belong to. They are not saved, because
+  // prices soon go out of date.
+  const [hotelResults, setHotelResults] = useState({})
   // The newest change: { kind, before, trip, noteIds, isBusy, error }
   const [tripChange, setTripChange] = useState(null)
 
@@ -66,12 +72,18 @@ const Assistant = () => {
       })
   }, [])
 
-  // Keep the newest message in view
+  const hasNewHotels = !pending && Boolean(hotelResults[messages?.at(-1)?.id])
+
+  // Keep the newest message in view. Hotels are tall, so then the answer goes
+  // to the top with the hotels below it.
   useEffect(() => {
     const chat = chatRef.current
+    if (!chat) return
 
-    if (chat) chat.scrollTop = chat.scrollHeight
-  }, [messages, pending, tripChange])
+    chat.scrollTop = hasNewHotels
+      ? lastMessageRef.current.offsetTop - 16
+      : chat.scrollHeight
+  }, [messages, pending, tripChange, hasNewHotels])
 
   async function ask(text) {
     if (!text || pending || tripChange?.isBusy) return
@@ -81,9 +93,15 @@ const Assistant = () => {
     setError('')
 
     try {
-      const { messages: newMessages, change } = await sendMessage(text)
+      const { messages: newMessages, change, hotels } = await sendMessage(text)
       setMessages((current) => [...current, ...newMessages])
       setTripChange(change)
+      if (hotels) {
+        setHotelResults((current) => ({
+          ...current,
+          [newMessages.at(-1).id]: hotels,
+        }))
+      }
       if (change && change.kind !== 'delete') showTrip(change.trip)
     } catch (error) {
       setError(error.message)
@@ -183,7 +201,7 @@ const Assistant = () => {
         <PageHeader
           title="Your"
           accent="Assistant"
-          description="Ask about packing, food or places, or ask me to plan and change your trips."
+          description="Ask about packing, food or places, find hotels, or let me plan and change your trips."
         />
 
         {/* The robot sits on the top edge of the card */}
@@ -261,9 +279,16 @@ const Assistant = () => {
             )}
 
             {messages?.map((message) => (
-              <ChatMessage key={message.id} role={message.role}>
-                {message.text}
-              </ChatMessage>
+              <Fragment key={message.id}>
+                {/* Set for every message, so it ends up on the last one */}
+                <div ref={lastMessageRef}>
+                  <ChatMessage role={message.role}>{message.text}</ChatMessage>
+                </div>
+
+                {hotelResults[message.id] && (
+                  <HotelResults {...hotelResults[message.id]} />
+                )}
+              </Fragment>
             ))}
 
             {/* Undo is only safe until the next request */}
@@ -321,7 +346,9 @@ const Assistant = () => {
             official source. Your questions, trip names, places, dates,
             activities and checklists are sent to an AI service (Google Gemini
             or Groq). Google may use them to improve its products. Notes on
-            your activities are never sent. Please don't type passport or card numbers here.
+            your activities are never sent. Hotel searches send the place,
+            dates and number of guests to trivago. Please don't type passport
+            or card numbers here.
           </p>
         </section>
 
