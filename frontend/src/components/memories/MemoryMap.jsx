@@ -1,8 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { createMap } from '../../utils/leafletMap'
 
-const MAX_ZOOM = 19
 const START = { center: [20, 10], zoom: 2 }
 
 function createPin(count) {
@@ -27,31 +26,18 @@ const MemoryMap = ({ pins, center, onOpen, onPick, label, className }) => {
   })
 
   useEffect(() => {
-    const map = L.map(boxRef.current, {
+    const { map, remove } = createMap(boxRef.current, {
       ...START,
       // So that scrolling the page doesn't zoom the map
       scrollWheelZoom: false,
       worldCopyJump: true,
     })
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: MAX_ZOOM,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-    }).addTo(map)
-
     map.on('click', handlePick)
     pinsRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
 
-    // The size can change, for example when a dialog opens
-    const observer = new ResizeObserver(() => map.invalidateSize())
-    observer.observe(boxRef.current)
-
-    return () => {
-      observer.disconnect()
-      map.remove()
-    }
+    return remove
   }, [])
 
   // As text, so that the map only moves when something really changed
