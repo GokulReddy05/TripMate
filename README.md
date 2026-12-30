@@ -17,6 +17,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Weather:** each day shows the forecast for the next two weeks. Later days show what is usual for that date, from the past five years, and are labelled that way.
+- **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -135,6 +136,7 @@ erDiagram
     USERS ||--o{ CHAT_MESSAGES : "chats with AI"
     TRIPS ||--o{ DAYS : has
     TRIPS ||--o{ CHECKLIST_ITEMS : has
+    TRIPS ||--o{ TRIP_NOTES : has
     DAYS ||--o{ ACTIVITIES : has
 
     USERS {
@@ -211,6 +213,15 @@ erDiagram
         text label
         boolean is_done
         int position
+    }
+    TRIP_NOTES {
+        uuid id PK
+        uuid trip_id FK
+        text kind
+        text text
+        boolean is_done
+        boolean is_from_ai
+        timestamptz created_at
     }
     ACTIVITIES {
         uuid id PK
