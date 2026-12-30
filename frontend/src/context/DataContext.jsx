@@ -13,10 +13,13 @@ import {
 } from '../api/trips'
 import { useAuth } from './useAuth'
 import { DataContext } from './useData'
+import { useToday } from './useToday'
 
 const DataProvider = ({ children }) => {
   const { user, isLoading: isAuthLoading } = useAuth()
   const userId = user?.id
+  // A new day updates every page, because trips start and end
+  const today = useToday()
 
   // { userId, trips, profile } or { userId, error }
   const [loaded, setLoaded] = useState(null)
@@ -150,6 +153,7 @@ const DataProvider = ({ children }) => {
   return (
     <DataContext
       value={{
+        today,
         trips: data?.trips ?? [],
         profile: data?.profile ?? null,
         error: data?.error ?? '',
