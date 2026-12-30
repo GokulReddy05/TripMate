@@ -71,7 +71,6 @@ export function getPinnedTrips(trips, memories) {
         color: PIN_COLORS[index % PIN_COLORS.length],
         position: getPosition(trip, photos),
         placeName: formatDestination(trip.destination) || trip.journeyName,
-        country: trip.destination?.properties?.country ?? '',
         image: photos.find(({ url }) => url)?.url ?? trip.cover ?? null,
         places: getTripStats(trip.days).places,
         notes: photos.filter(({ caption }) => caption).length,

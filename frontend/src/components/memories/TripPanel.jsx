@@ -15,7 +15,6 @@ import { Link } from 'react-router-dom'
 import tripPreview from '../../assets/images/trip-preview.png'
 import { formatMonth } from '../../utils/memoryInfo'
 import { formatDate } from '../../utils/tripDates'
-import { PostageStamp, Postmark, VisitedStamp } from './Stamps'
 
 const THUMBNAILS = 4
 const arrow =
@@ -25,7 +24,7 @@ const count = (amount, name) => `${amount} ${name}${amount === 1 ? '' : 's'}`
 
 // One pinned trip. Use its id as the key.
 const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
-  const { trip, photos, placeName, country, color, isVisited } = pinned
+  const { trip, photos, placeName, color, isVisited } = pinned
   const [index, setIndex] = useState(0)
   // Photos can be deleted while this is open
   const position = Math.min(index, Math.max(photos.length - 1, 0))
@@ -58,7 +57,7 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
   return (
     <aside
       aria-label={placeName}
-      className="absolute inset-x-2 bottom-2 top-16 z-20 flex flex-col overflow-y-auto rounded-2xl bg-[#fdfaf4] [scrollbar-width:thin] p-5 shadow-xl lg:static lg:m-3 lg:w-96 lg:shrink-0"
+      className="absolute inset-x-2 bottom-2 top-16 z-20 flex flex-col overflow-y-auto rounded-2xl bg-white [scrollbar-width:thin] p-5 shadow-xl lg:static lg:m-3 lg:w-96 lg:shrink-0"
     >
       <div className="flex items-start gap-2">
         <MapPin
@@ -78,16 +77,6 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
           <p className="text-xs text-slate-600">{formatMonth(trip.startDate)}</p>
         </div>
 
-        {isVisited && (
-          <>
-            <Postmark
-              place={trip.destination?.properties?.name}
-              date={formatMonth(trip.startDate)}
-            />
-            <PostageStamp image={image} country={country} />
-          </>
-        )}
-
         <button
           type="button"
           onClick={onClose}
@@ -99,26 +88,19 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
       </div>
 
       {/* Photo */}
-      <div className="relative mt-3 shrink-0 drop-shadow-md">
-        <span
-          aria-hidden="true"
-          className="absolute -left-3 top-1 z-10 h-5 w-14 -rotate-12 bg-amber-200/80"
-        />
-
-        <div className="perforated">
-          {photo ? (
-            <button
-              type="button"
-              onClick={() => onOpenPhoto(photo.id)}
-              aria-label={`Open photo ${position + 1} of ${photos.length}`}
-              className="block w-full"
-            >
-              <img src={image} alt="" className="h-48 w-full object-cover" />
-            </button>
-          ) : (
-            <img src={image} alt="" className="h-48 w-full object-cover" />
-          )}
-        </div>
+      <div className="relative mt-3 shrink-0 overflow-hidden rounded-xl">
+        {photo ? (
+          <button
+            type="button"
+            onClick={() => onOpenPhoto(photo.id)}
+            aria-label={`Open photo ${position + 1} of ${photos.length}`}
+            className="block w-full"
+          >
+            <img src={image} alt="" className="h-52 w-full object-cover" />
+          </button>
+        ) : (
+          <img src={image} alt="" className="h-52 w-full object-cover" />
+        )}
 
         {photos.length > 1 && (
           <>
@@ -126,7 +108,7 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
               type="button"
               onClick={() => move(-1)}
               aria-label="Previous photo"
-              className={`left-4 ${arrow}`}
+              className={`left-3 ${arrow}`}
             >
               <ChevronLeft size={18} />
             </button>
@@ -134,18 +116,11 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
               type="button"
               onClick={() => move(1)}
               aria-label="Next photo"
-              className={`right-4 ${arrow}`}
+              className={`right-3 ${arrow}`}
             >
               <ChevronRight size={18} />
             </button>
           </>
-        )}
-
-        {isVisited && (
-          <VisitedStamp
-            color="#dc2626"
-            className="absolute -bottom-1 right-0 px-3 py-1 text-sm"
-          />
         )}
       </div>
 
@@ -186,7 +161,7 @@ const TripPanel = ({ pinned, onOpenPhoto, onViewAll, onAdd, onClose }) => {
       )}
 
       {/* Summary */}
-      <section className="mt-3 rounded-xl border border-dashed border-slate-300 px-3 py-2.5">
+      <section className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Sparkles size={15} className="text-indigo-600" />
           Memory Summary
