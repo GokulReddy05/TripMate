@@ -1,9 +1,6 @@
 import { isAiReady } from '../lib/ai.js'
-import {
-  clearMessages,
-  listMessages,
-  sendMessage,
-} from '../services/assistantService.js'
+import { sendMessage } from '../services/assistantService.js'
+import { clearMessages, listMessages } from '../services/chatService.js'
 import {
   listItineraries,
   suggestItinerary,
@@ -31,7 +28,7 @@ export async function getMessages(req, res) {
 export async function createMessage(req, res) {
   const { messages, change } = await sendMessage(req.user.id, req.body.text)
 
-  // change is null, or the trip { before, trip } when the user asked for one
+  // change is null, or { kind, before, trip } when the user asked for one
   res.status(201).json({ messages, change })
 }
 
