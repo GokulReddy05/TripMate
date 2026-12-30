@@ -80,7 +80,9 @@ const Itinerary = () => {
     <div className="min-h-screen bg-slate-50">
       <Navbar />
 
-      <main className="mx-4 my-8 sm:mx-6 lg:mx-10">
+      {/* On large screens the day fills the window, and the footer comes after
+          it. The 9rem are the navbar and the margins. */}
+      <main className="mx-4 my-8 sm:mx-6 lg:mx-10 lg:flex lg:min-h-[calc(100vh-9rem)] lg:flex-col">
         <PageHeader
           title="Your"
           accent="Itinerary"
@@ -195,16 +197,16 @@ const Itinerary = () => {
               })}
             </div>
 
-            <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+            <div className="mt-2 grid gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
               {/* Selected day */}
-              <section className="min-w-0 rounded-3xl bg-white px-6 py-5 shadow-sm">
+              <section className="min-w-0 rounded-3xl bg-white px-6 py-6 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h2 className="text-2xl font-bold text-slate-900">
                       Day {tripDates.indexOf(selectedDate) + 1}
                     </h2>
 
-                    <p className="mt-1 text-xs font-medium text-slate-600">
+                    <p className="mt-1 text-sm font-medium text-slate-600">
                       {activities.length}{' '}
                       {activities.length === 1 ? 'Activity' : 'Activities'}
                     </p>
@@ -227,7 +229,11 @@ const Itinerary = () => {
                     </p>
                   ) : (
                     activities.map((activity) => (
-                      <ActivityItem key={activity.id} activity={activity} />
+                      <ActivityItem
+                        key={activity.id}
+                        activity={activity}
+                        isLarge
+                      />
                     ))
                   )}
                 </div>
