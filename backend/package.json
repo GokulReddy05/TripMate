@@ -13,6 +13,7 @@
     "pretest": "node scripts/prepare-test-db.mjs",
     "test": "node --import ./scripts/use-test-db.mjs --test --test-concurrency=4 \"tests/*.test.js\"",
     "check-env": "node scripts/check-env.mjs",
+    "data-key": "node scripts/add-data-key.mjs",
     "storage:setup": "node scripts/setup-storage.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

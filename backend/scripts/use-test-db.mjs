@@ -11,6 +11,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 process.env.DOCUMENTS_BUCKET = 'documents-test'
 process.env.MEMORIES_BUCKET = 'memories-test'
+// Test data is never encrypted with the real key
+process.env.DATA_KEY = 'only-for-tests-only-for-tests-only-for-tests'
 
 for (const name of ['DATABASE_URL', 'DIRECT_URL']) {
   if (!process.env[name]) throw new Error(`${name} is missing in backend/.env`)

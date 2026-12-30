@@ -22,6 +22,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   // Signs the login tokens
   JWT_SECRET: z.string().min(32),
+  // Encrypts passport numbers and two-factor secrets
+  DATA_KEY: z.string().min(32),
   // Google login is off while these are empty
   GOOGLE_CLIENT_ID: z.string().trim().default(''),
   GOOGLE_CLIENT_SECRET: z.string().trim().default(''),

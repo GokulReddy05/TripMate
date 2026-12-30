@@ -54,6 +54,10 @@ check(
   'JWT_SECRET needs at least 32 characters. See .env.example.'
 )
 check(
+  env.DATA_KEY?.length >= 32,
+  'DATA_KEY is missing. Run "npm run data-key" to add one.'
+)
+check(
   Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET),
   'Google login needs both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
 )
