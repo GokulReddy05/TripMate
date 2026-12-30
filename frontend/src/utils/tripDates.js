@@ -13,6 +13,16 @@ export function addDays(date, amount) {
   return result.toISOString().split('T')[0]
 }
 
+// The same day some months later, or the last day of a shorter month
+export function addMonths(date, amount) {
+  const result = toUtc(date)
+  const day = result.getUTCDate()
+  result.setUTCMonth(result.getUTCMonth() + amount)
+  if (result.getUTCDate() !== day) result.setUTCDate(0)
+
+  return result.toISOString().split('T')[0]
+}
+
 // Number of days in the trip, counting both the first and last day
 export function calculateTripDays(start, end) {
   if (!start || !end) {
