@@ -204,11 +204,21 @@ test('profile changes and saved places are kept', async () => {
   }
   await call(asha, 'DELETE', '/profile/saved-places/bali')
 
-  const { profile } = (await call(asha, 'GET', '/profile')).body
+  const { joinedAt, ...profile } = (await call(asha, 'GET', '/profile')).body
+    .profile
+  assert.ok(joinedAt)
   assert.deepEqual(profile, {
     ...changes,
     about: '',
     travelType: 'Couple',
+    nationality: '',
+    gender: '',
+    passportEnding: '',
+    currency: '',
+    timeZone: '',
+    notifyTrips: true,
+    notifyDocuments: true,
+    notifyToDos: true,
     savedPlaces: ['kyoto'],
   })
 })

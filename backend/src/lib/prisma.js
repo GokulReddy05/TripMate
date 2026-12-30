@@ -12,5 +12,5 @@ const adapter = new PrismaPg({
 export const prisma = new PrismaClient({
   adapter,
   // Never loaded unless a query asks for it
-  omit: { user: { password: true } },
+  omit: { user: { password: true, passportNumber: true } },
 })

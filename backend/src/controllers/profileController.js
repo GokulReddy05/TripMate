@@ -4,6 +4,12 @@ export async function getProfile(req, res) {
   res.json({ profile: await profileService.getProfile(req.user.id) })
 }
 
+export async function getPassportNumber(req, res) {
+  res.json({
+    passportNumber: await profileService.getPassportNumber(req.user.id),
+  })
+}
+
 export async function updateProfile(req, res) {
   const profile = await profileService.updateProfile(req.user.id, req.body)
 

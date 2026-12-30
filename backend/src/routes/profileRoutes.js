@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import {
   deleteData,
+  getPassportNumber,
   getProfile,
   removePlace,
   savePlace,
@@ -20,6 +21,7 @@ export const profileRoutes = Router()
 profileRoutes.use(requireLogin)
 
 profileRoutes.get('/', getProfile)
+profileRoutes.get('/passport-number', getPassportNumber)
 profileRoutes.patch('/', validate({ body: profileUpdateSchema }), updateProfile)
 profileRoutes.delete('/data', deleteData)
 profileRoutes.put('/saved-places/:placeId', validate({ params }), savePlace)
