@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
-import { Clock, Download, Trash, UsersRound } from 'lucide-react'
+import { Bell, Clock, Download, Trash, UsersRound } from 'lucide-react'
+import SecuritySettings from '../components/account/SecuritySettings'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
+import SelectField from '../components/common/SelectField'
 import { useData } from '../context/useData'
+import { currencies } from '../data/currencies'
 import { travelTypes } from '../data/travelTypes'
 import { getToday } from '../utils/tripDates'
 import { removeBrowserData } from '../utils/browserTrips'
@@ -18,6 +21,34 @@ const travelTypeOptions = travelTypes.map(({ name }) => ({
   value: name,
   label: name,
 }))
+
+const notifications = [
+  {
+    name: 'notifyTrips',
+    label: 'Trips',
+    text: 'When a trip starts within a week.',
+  },
+  {
+    name: 'notifyToDos',
+    label: 'Checklist',
+    text: 'When things are left to do two weeks before a trip.',
+  },
+  {
+    name: 'notifyDocuments',
+    label: 'Documents',
+    text: 'When a passport or visa runs out too early for a trip.',
+  },
+]
+
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const zoneNames = Intl.supportedValuesOf('timeZone')
+
+// The saved one may have another name in this browser, so it is always there
+function getTimeZones(saved) {
+  return [...new Set([...zoneNames, ...(saved ? [saved] : [])])]
+    .sort()
+    .map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))
+}
 
 const OptionGroup = ({ icon, title, description, options, value, onChange }) => {
   const GroupIcon = icon
@@ -53,7 +84,10 @@ const OptionGroup = ({ icon, title, description, options, value, onChange }) => 
 }
 
 const Settings = () => {
-  const { trips, profile, updateProfile, deleteAllData } = useData()
+  const { trips, profile: saved, updateProfile, deleteAllData } = useData()
+  // Changes that are being saved, shown straight away
+  const [pending, setPending] = useState({})
+  const profile = { ...saved, ...pending }
   const dialogRef = useRef(null)
   const [message, setMessage] = useState(null)
   const [deleteError, setDeleteError] = useState('')
@@ -61,6 +95,7 @@ const Settings = () => {
 
   async function handleChange(change) {
     setMessage(null)
+    setPending((current) => ({ ...current, ...change }))
 
     try {
       await updateProfile(change)
@@ -71,6 +106,14 @@ const Settings = () => {
         text: `Your settings were not saved. ${error.message}`,
       })
     }
+
+    // Unless it was changed again in the meantime
+    const [[name, value]] = Object.entries(change)
+    setPending(({ [name]: latest, ...others }) =>
+      latest === undefined || latest === value
+        ? others
+        : { ...others, [name]: latest }
+    )
   }
 
   function handleDownload() {
@@ -153,6 +196,58 @@ const Settings = () => {
               value={profile.timeFormat}
               onChange={(timeFormat) => handleChange({ timeFormat })}
             />
+
+            <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              <SelectField
+                label="Currency"
+                hint="For hotel and flight prices."
+                empty="Match my location"
+                options={currencies}
+                value={profile.currency}
+                onChange={(e) => handleChange({ currency: e.target.value })}
+              />
+
+              <SelectField
+                label="Time zone"
+                hint="Decides when a trip starts and ends."
+                empty={`My device (${deviceZone})`}
+                options={getTimeZones(profile.timeZone)}
+                value={profile.timeZone}
+                onChange={(e) => handleChange({ timeZone: e.target.value })}
+              />
+            </div>
+          </section>
+
+          <SecuritySettings onMessage={setMessage} />
+
+          <section className="rounded-3xl bg-white px-6 py-5 shadow-sm">
+            <h2 className="flex items-center gap-3 text-xl font-bold text-slate-900">
+              <Bell size={20} className="text-indigo-600" />
+              Notifications
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Shown under the bell at the top of every page.
+            </p>
+
+            <div className="mt-4 space-y-4">
+              {notifications.map(({ name, label, text }) => (
+                <label key={name} className="flex cursor-pointer gap-3">
+                  <input
+                    type="checkbox"
+                    checked={profile[name]}
+                    onChange={(e) => handleChange({ [name]: e.target.checked })}
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-indigo-600"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-800">
+                      {label}
+                    </span>
+                    <span className="block text-xs text-slate-500">{text}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </section>
 
           <section className="rounded-3xl bg-white px-6 py-5 shadow-sm">
