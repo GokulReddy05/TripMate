@@ -23,6 +23,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Free time:** the itinerary shows when you are probably free, and AI can suggest three nearby things to fill it.
 - **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
 - **Essentials:** a tab on the itinerary for that trip's passport, visa, tickets, hotel bookings and insurance. Files are in a private storage bucket, open only for their owner through a link that lasts one minute, and are never sent to the AI. You are warned when a passport or visa runs out too early.
+- **Memories:** photos from your trips by day, and as pins on a map. The date and place come from the photo itself when it has them, and you can change both. The browser makes a smaller copy without hidden camera details before uploading. Photos are in a private bucket and are never sent to the AI.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
 - **Accounts:** sign up with an email and password, or continue with Google (OAuth 2.0) once its keys are set up. Your trips, checklists and saved places are kept in your account, so you see them on any device. Passwords are hashed with bcrypt, and login tokens are kept in HttpOnly cookies that page scripts can't read.
@@ -47,10 +48,10 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
-| Files | Supabase Storage (private bucket) |
+| Files | Supabase Storage (private buckets) |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
 | AI | [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) for the assistant, with Gemini and Groq (free models) and structured output checked with Zod |
-| Maps (planned) | Leaflet, OpenStreetMap |
+| Maps | Leaflet, OpenStreetMap |
 
 ## Getting started
 
@@ -65,7 +66,7 @@ cd TripMate
 
 **2. Start the backend**
 
-Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for uploading documents. Then:
+Copy `backend/.env.example` to `backend/.env` and fill it in. The comments in the file say where to find each value. The `SUPABASE_` keys are for uploading documents and photos. Then:
 
 ```bash
 cd backend
@@ -105,7 +106,7 @@ Trips made in the browser before accounts existed can be moved to an account fro
 | --- | --- | --- |
 | `frontend` | `npm run build` | Creates a production build |
 | `frontend` | `npm run lint` | Checks the code for problems |
-| `backend` | `npm run storage:setup` | Creates the private buckets for documents |
+| `backend` | `npm run storage:setup` | Creates the private buckets for documents and photos |
 | `backend` | `npm run dev:test` | Runs the backend on the test database, for trying things out |
 | `backend` | `npm test` | Runs the tests in a separate `tripmate_test` database, which it creates for you |
 
@@ -149,6 +150,8 @@ erDiagram
     TRIPS ||--o{ TRIP_NOTES : has
     USERS ||--o{ DOCUMENTS : keeps
     TRIPS ||--o{ DOCUMENTS : needs
+    USERS ||--o{ MEMORIES : keeps
+    TRIPS ||--o{ MEMORIES : has
     DAYS ||--o{ ACTIVITIES : has
 
     USERS {
@@ -238,6 +241,20 @@ erDiagram
         date expires_on
         timestamptz created_at
     }
+    MEMORIES {
+        uuid id PK
+        uuid user_id FK
+        uuid trip_id FK
+        text file_path UK
+        int size_bytes
+        int width
+        int height
+        text caption
+        date taken_on
+        float latitude
+        float longitude
+        timestamptz created_at
+    }
     TRIP_NOTES {
         uuid id PK
         uuid trip_id FK
@@ -294,7 +311,7 @@ One question uses five AI calls at most, and usually one or two.
 - [x] Hotel suggestions based on live availability
 - [x] Flight search with real prices
 - [x] Private storage for travel documents
-- [ ] Memories page with photos pinned on a map
+- [x] Memories page with photos pinned on a map
 
 ## Author
 
