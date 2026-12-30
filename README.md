@@ -17,6 +17,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
 - **Weather:** each day shows the forecast for the next two weeks. Later days show what is usual for that date, from the past five years, and are labelled that way.
+- **Free time:** the itinerary shows when you are probably free, and AI can suggest three nearby things to fill it.
 - **Trip notes:** write down what to do before a trip and what to take, and tick it off. AI can suggest what matters for that place, season and plan, and you choose what to keep. Notes you write yourself are never sent to the AI.
 - **Explore:** browse 21 destinations by style, region or season, and start planning from any of them.
 - **Profile and settings:** saved places, trip totals, 12 or 24-hour time, and a download of your trips.
