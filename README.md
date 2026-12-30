@@ -13,6 +13,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 - **Trip planner:** choose a destination, dates and travel type, build each day by hand, and see a live preview as you go.
 - **AI itinerary:** AI fills your empty days with ideas that fit your destination, dates and interests. Your own plans stay as they are, you can undo the ideas, and your trip changes only when you save it. Earlier ideas can be brought back, and activities from AI are labelled.
 - **AI assistant:** a chat that knows your trips and checklists, and answers questions about packing, food and places. It can also do things for you: create a trip, plan it, change its dates, activities and checklist, and move plans to the days with better weather. Every change is checked by the backend, listed in the chat and can be undone. Deleting a trip always needs your own click. The chat is kept in your account until you delete it.
+- **Hotel search:** ask the assistant for a hotel and it searches trivago for your trip's place and dates. You get real hotels with photo, rating, price and a link to the booking site. The AI only chooses from what was found, so it can't invent a hotel or a price.
 - **Trip countdown:** the home page shows your next trip and how many days are left.
 - **Trip checklist:** track your passport, visa, flights, packing and anything else you add.
 - **Itinerary view:** see one day at a time, sorted by time, and jump to today during a trip.
@@ -39,6 +40,7 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | --- | --- |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Destination search | Photon (OpenStreetMap data) |
+| Hotels | [trivago MCP](https://mcp.trivago.com/docs) (public, for personal and non-commercial use) |
 | Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
 | Backend | Node.js, Express, Prisma, Zod |
 | Database | PostgreSQL on Supabase |
