@@ -11,6 +11,7 @@ const limits = {
   ai: 10,
   chatMessages: 30,
   uploads: 30,
+  photos: 120,
 }
 
 function createLimiter({ limit, message, ...options }) {
@@ -60,6 +61,13 @@ export const aiLimiter = createLimiter({
 export const uploadLimiter = createLimiter({
   limit: limits.uploads,
   message: "You've uploaded a lot. Please try again in 15 minutes.",
+  keyGenerator: (req) => req.user.id,
+})
+
+// Photos are small and come many at a time
+export const photoLimiter = createLimiter({
+  limit: limits.photos,
+  message: "You've added a lot of photos. Please try again in 15 minutes.",
   keyGenerator: (req) => req.user.id,
 })
 
