@@ -1,17 +1,46 @@
 import { formatPrice } from './flightInfo'
-import { formatDate } from './tripDates'
+import { formatDate, sortByTime } from './tripDates'
 
 // Flights and hotels are normal activities in the plan. These titles tell them
 // apart from the rest.
-const FLIGHT = /^Flight /
+// People and the AI also write things like "Boarding flight to Zurich"
+const FLIGHT = /\bflight\b/i
 const LANDING = /^Land in /
 const HOTEL = /^Check (in|out): /
 // So that the title still fits, and the name fits a document too
 const MAX_NAME = 100
 
-export const isFlight = ({ title }) => FLIGHT.test(title)
+export const isFlight = ({ category, title }) =>
+  category === 'Transport' && FLIGHT.test(title) && !LANDING.test(title)
 export const isLanding = ({ title }) => LANDING.test(title)
 export const isHotel = ({ title }) => HOTEL.test(title)
+export const isCheckIn = ({ title }) => title.startsWith('Check in: ')
+export const isCheckOut = ({ title }) => title.startsWith('Check out: ')
+
+// The activities of one day in the order they can happen. Ones without a time
+// go last, but never after a flight that leaves for good, and check out goes
+// before any flight.
+export function sortActivities(activities) {
+  const sorted = sortByTime(activities)
+  const timed = sorted.filter(({ time }) => time)
+  const untimed = sorted.filter(({ time }) => !time)
+  const lastFlight = timed.findLastIndex(isFlight)
+
+  if (lastFlight === -1) return sorted
+
+  const isLeaving = !timed.slice(lastFlight).some(isLanding)
+  const goesFirst = (activity) => isLeaving || isCheckOut(activity)
+  const order = (list) => [
+    ...list.filter(isCheckOut),
+    ...list.filter((activity) => !isCheckOut(activity)),
+  ]
+
+  return [
+    ...order(untimed.filter(goesFirst)),
+    ...timed,
+    ...untimed.filter((activity) => !goesFirst(activity)),
+  ]
+}
 
 // The type of document that belongs to an activity, or null
 export function getDocumentType(activity) {

@@ -19,12 +19,12 @@ import TripNotFound from '../components/trips/TripNotFound'
 import { askForIdeas, fetchIsAiReady, fetchItineraries } from '../api/ai'
 import { toApiDestination } from '../api/trips'
 import { useData } from '../context/useData'
+import { sortActivities } from '../utils/bookings'
 import {
   addMissingDays,
   calculateTripDays,
   fitDaysToTrip,
   formatDate,
-  sortByTime,
 } from '../utils/tripDates'
 import { formatDestination } from '../utils/tripInfo'
 
@@ -200,7 +200,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
         newActivities.get(day.date)?.length
           ? {
               ...day,
-              activities: sortByTime([
+              activities: sortActivities([
                 ...day.activities,
                 ...newActivities.get(day.date),
               ]),

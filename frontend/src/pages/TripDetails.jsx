@@ -14,6 +14,7 @@ import DeleteTripButton from '../components/trips/DeleteTripButton'
 import TripNotFound from '../components/trips/TripNotFound'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
+import { sortActivities } from '../utils/bookings'
 import {
   calculateTripDays,
   formatDate,
@@ -146,7 +147,7 @@ const TripDetails = () => {
                   </p>
                 )}
 
-                {day.activities.map((activity) => (
+                {sortActivities(day.activities).map((activity) => (
                   <ActivityItem key={activity.id} activity={activity} />
                 ))}
               </div>
