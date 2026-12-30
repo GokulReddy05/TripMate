@@ -34,6 +34,7 @@ import {
   calculateTripDays,
   formatDate,
   formatDayDate,
+  getTimeNow,
   getToday,
 } from '../utils/tripDates'
 import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
@@ -148,15 +149,12 @@ const Itinerary = () => {
   // What can't happen because of the flights
   const fixes = trip ? getPlanFixes(trip) : []
 
-  const now = new Date()
   const freeTime =
     selectedDate >= today
       ? getFreeTime(activities, {
           isFirstDay: selectedDate === tripDates[0],
           isLastDay: selectedDate === tripDates.at(-1),
-          now:
-            selectedDate === today &&
-            `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          now: selectedDate === today && getTimeNow(),
         })
       : []
 

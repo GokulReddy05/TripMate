@@ -68,13 +68,36 @@ export function sortByTime(activities) {
   )
 }
 
+// The time zone from the user's settings, or undefined for the device's own
+let timeZone
+
+export function setTimeZone(zone) {
+  timeZone = zone || undefined
+}
+
 // Today's date where the user is, as 'YYYY-MM-DD'
 export function getToday() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(new Date())
+      .map(({ type, value }) => [type, value])
+  )
 
-  return `${now.getFullYear()}-${month}-${day}`
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+// The time where the user is, as '18:30'
+export function getTimeNow() {
+  return new Date().toLocaleTimeString('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 // Whole calendar days from one date to another

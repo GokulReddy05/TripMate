@@ -11,6 +11,7 @@ import {
   sendChecklist,
   sendTrip,
 } from '../api/trips'
+import { setTimeZone } from '../utils/tripDates'
 import { useAuth } from './useAuth'
 import { DataContext } from './useData'
 import { useToday } from './useToday'
@@ -30,6 +31,8 @@ const DataProvider = ({ children }) => {
   const data = userId && loaded?.userId === userId ? loaded : null
 
   useEffect(() => {
+    // Until the user's own is known, and after logging out
+    setTimeZone('')
     if (!userId) return
 
     let isCurrent = true
@@ -38,7 +41,10 @@ const DataProvider = ({ children }) => {
       .then(([trips, profile]) => ({ userId, trips, profile }))
       .catch((error) => ({ userId, error: error.message }))
       .then((result) => {
-        if (isCurrent) setLoaded(result)
+        if (!isCurrent) return
+
+        setTimeZone(result.profile?.timeZone)
+        setLoaded(result)
       })
 
     return () => {
@@ -52,6 +58,11 @@ const DataProvider = ({ children }) => {
         ? { ...current, ...update(current) }
         : current
     )
+  }
+
+  function showProfile(profile, others) {
+    setTimeZone(profile.timeZone)
+    change(() => ({ ...others, profile }))
   }
 
   function reload() {
@@ -114,9 +125,7 @@ const DataProvider = ({ children }) => {
   }
 
   async function updateProfile(changes) {
-    const profile = await sendProfile(changes)
-
-    change(() => ({ profile }))
+    showProfile(await sendProfile(changes))
   }
 
   // Shows the change straight away, and undoes it if saving fails
@@ -146,8 +155,7 @@ const DataProvider = ({ children }) => {
   async function deleteAllData() {
     await removeAllData()
 
-    const profile = await fetchProfile()
-    change(() => ({ trips: [], profile }))
+    showProfile(await fetchProfile(), { trips: [] })
   }
 
   return (
