@@ -177,6 +177,34 @@ test('problems at Gemini become clear messages', async () => {
   assert.equal((await ask()).body.error.code, 'ai_no_ideas')
 })
 
+test('ideas for free time stay inside it', async () => {
+  const ideas = [
+    idea('Too early', { time: '09:00' }),
+    idea('Tea house', { time: '14:00' }),
+    idea('Too late', { time: '17:00' }),
+    idea('No time', { time: '' }),
+  ]
+  const text = JSON.stringify({
+    days: [{ date: '2027-01-22', activities: ideas }],
+  })
+  const steps = [{ type: 'model_output', content: [{ type: 'text', text }] }]
+  const cookie = `tripmate_access=${user.session.accessToken}`
+  const askWith = (freeTime) =>
+    api.request('POST', '/api/ai/itineraries', {
+      cookie,
+      body: { ...request, days: request.days.slice(0, 1), freeTime },
+    })
+
+  answerWith({ status: 'completed', steps })
+  const res = await askWith({ from: '12:00', to: '17:00' })
+
+  assert.deepEqual(
+    res.body.itinerary.days[0].activities.map(({ title }) => title),
+    ['Tea house']
+  )
+  assert.equal((await askWith({ from: 'noon', to: '17:00' })).status, 400)
+})
+
 test('Gemini is not called without a login or for bad requests', async () => {
   answerWithDays([])
 

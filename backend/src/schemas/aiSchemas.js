@@ -4,6 +4,8 @@ import { activitySchema, travelTypeSchema } from './tripSchemas.js'
 // Longer trips are planned in parts, to keep each answer quick
 const MAX_DAYS_AT_ONCE = 14
 
+const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+
 export const itineraryRequestSchema = z.strictObject({
   destination: z.strictObject({
     name: z.string().trim().min(1, 'Choose a destination.').max(200),
@@ -26,6 +28,8 @@ export const itineraryRequestSchema = z.strictObject({
     .max(MAX_DAYS_AT_ONCE, `The AI can plan ${MAX_DAYS_AT_ONCE} days at a time.`),
   // Titles on the other days, so nothing is suggested twice
   alreadyPlanned: z.array(z.string().trim().max(120)).max(500).default([]),
+  // Only fill this part of the day
+  freeTime: z.strictObject({ from: clockSchema, to: clockSchema }).optional(),
 })
 
 export const messageSchema = z.strictObject({
