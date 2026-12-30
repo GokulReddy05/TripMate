@@ -3,6 +3,8 @@ import { isFlight, isHotel, isLanding } from './bookings'
 // Activities only have a start time, so each one is counted as two hours
 const ACTIVITY_MINUTES = 2 * 60
 const MIN_FREE_MINUTES = 2 * 60
+// Getting to the airport and waiting there
+const AIRPORT_MINUTES = 2 * 60
 const DAY_START = 9 * 60
 const DAY_END = 21 * 60
 
@@ -41,7 +43,10 @@ export function getFreeTime(sortedActivities, { isFirstDay, isLastDay, now }) {
     if (!isInTheAir && (index > 0 || !isFirstDay)) {
       slots.push({
         from: freeFrom,
-        to: Math.min(start, DAY_END),
+        to: Math.min(
+          isFlight(activity) ? start - AIRPORT_MINUTES : start,
+          DAY_END
+        ),
         beforeId: id,
       })
     }
