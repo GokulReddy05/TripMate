@@ -16,6 +16,7 @@ import {
   formatDestination,
   getCountdown,
   getTripStats,
+  getTripStatus,
 } from '../../utils/tripInfo'
 import TripStatusBadge from '../trips/TripStatusBadge'
 
@@ -72,7 +73,7 @@ const UpcomingTrips = ({ trip }) => {
       <div className="flex items-center justify-between">
 
         <h2 className="text-xl font-semibold text-slate-900">
-          Upcoming Trips
+          {getTripStatus(trip) === 'Ongoing' ? 'Current Trip' : 'Upcoming Trips'}
         </h2>
 
         <Link
