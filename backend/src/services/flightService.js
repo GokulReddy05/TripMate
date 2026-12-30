@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { currencies, guessCurrency } from '../lib/currency.js'
+import { currencies } from '../lib/currency.js'
 import { searchFlights } from '../lib/kiwi.js'
 import { HttpError } from '../middleware/errors.js'
 
@@ -94,7 +94,7 @@ function getDates({ departDate, returnDate, isOneWay }, trip) {
 
 // Real flights for what the AI asked, with the trip filling in what is missing.
 // Nothing about the user is sent, only the airports, dates and these wishes.
-export async function findFlights(request, { trip, timeZone }) {
+export async function findFlights(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
   const { fromAirport, toAirport, directOnly, maxTotalPrice } = search
 
@@ -105,7 +105,7 @@ export async function findFlights(request, { trip, timeZone }) {
   }
 
   const dates = getDates(search, trip)
-  const currency = search.currency ?? guessCurrency(timeZone)
+  const currency = search.currency ?? usual
   const adults = Math.min(
     search.adults || (trip && trip.travelType !== 'Solo' ? 2 : 1),
     MAX_ADULTS

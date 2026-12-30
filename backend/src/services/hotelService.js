@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { guessCurrency } from '../lib/currency.js'
 import { findPlace } from '../lib/photon.js'
 import { searchHotels } from '../lib/trivago.js'
 import { HttpError } from '../middleware/errors.js'
@@ -129,11 +128,11 @@ async function getPlace({ place, country }, trip) {
 
 // Real hotels for what the AI asked, with the trip filling in what is missing.
 // Only the place, the dates and these wishes are sent, nothing about the user.
-export async function findHotels(request, { trip, timeZone }) {
+export async function findHotels(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
   const stay = getStay(search, trip)
   const place = await getPlace(search, trip)
-  const currency = search.currency ?? guessCurrency(timeZone)
+  const currency = search.currency ?? usual
   const guests = Math.min(
     search.guests || (trip?.travelType === 'Solo' ? 1 : 2),
     MAX_GUESTS

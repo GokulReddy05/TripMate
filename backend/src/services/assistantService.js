@@ -1,6 +1,7 @@
 import { END, START, StateGraph, StateSchema } from '@langchain/langgraph'
 import { z } from 'zod'
 import { askForData } from '../lib/ai.js'
+import { guessCurrency } from '../lib/currency.js'
 import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
 import {
@@ -36,7 +37,8 @@ const TRANSACTION = { timeout: 15_000 }
 const State = new StateSchema({
   // Set at the start
   userId: z.string(),
-  timeZone: z.string(),
+  // For prices, unless the user asks for another one
+  currency: z.string(),
   question: z.object({ text: z.string(), askedAt: z.date() }),
   trips: z.array(z.any()),
   // Short ids to real ones: { tripIds, activityIds }
@@ -122,10 +124,10 @@ async function checkWeather(state) {
 }
 
 // What a search takes from the trip and the user when the AI leaves it out
-function getSearchContext({ trips, ids, answer, timeZone }) {
+function getSearchContext({ trips, ids, answer, currency }) {
   const trip = trips.find(({ id }) => id === ids.tripIds.get(answer.tripId))
 
-  return { trip, timeZone }
+  return { trip, currency }
 }
 
 // The AI only chooses from what was really found, by short ids such as h1
@@ -354,7 +356,7 @@ const assistant = new StateGraph(State)
 // 'delete' when the user still has to confirm it.
 export async function sendMessage(userId, { text, timeZone }) {
   const askedAt = new Date()
-  const [history, trips, { homeCity }] = await Promise.all([
+  const [history, trips, { homeCity, ...settings }] = await Promise.all([
     listMessages(userId, MAX_SENT_MESSAGES),
     listTrips(userId),
     getProfile(userId),
@@ -367,7 +369,9 @@ export async function sendMessage(userId, { text, timeZone }) {
   const { result } = await assistant.invoke(
     {
       userId,
-      timeZone,
+      // What the user chose, or else what fits where they are
+      currency:
+        settings.currency || guessCurrency(settings.timeZone || timeZone),
       question: { text, askedAt },
       trips,
       ids,
