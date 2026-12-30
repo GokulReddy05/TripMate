@@ -339,6 +339,7 @@ erDiagram
 
 - **Passwords** are stored only as bcrypt hashes, and the database refuses anything else. Session tokens are stored as hashes too.
 - **Foreign keys** use `ON DELETE CASCADE`, so deleting an account removes everything it owns. The link from an activity to its AI answer uses `ON DELETE SET NULL`, so the activity itself stays.
+- **A composite foreign key** makes sure a document or photo always has the same owner as its trip.
 - **Transactions** save a trip with its days and activities all together or not at all, and row locks keep two saves at once from mixing.
 - **Check and unique constraints** protect the data even if the app has a bug.
 - **Row level security** is on for every table, and only the backend can reach the app's data.
@@ -358,7 +359,7 @@ Values that can be worked out are not stored: a trip's status, its number of day
 **Where it is denormalized on purpose**
 
 - `ai_itineraries.days` is JSONB. It is a copy of what the AI answered, which is always read whole and never edited. Ideas the user keeps become normal rows in `activities`.
-- `documents` and `memories` store `user_id`, although `trip_id` already leads to the owner. This checks the owner and lists all of a user's photos without a join. The backend sets both from a trip it has checked.
+- `documents` and `memories` store `user_id`, although `trip_id` already leads to the owner. This checks the owner and lists all of a user's photos without a join. A composite foreign key, `(trip_id, user_id)` to `trips (id, user_id)`, makes the database refuse an owner that doesn't match the trip.
 - `trips` keeps its own copy of the place name, country and coordinates. They come from an outside search, so a later change there can't alter a saved trip.
 
 ## How the assistant works
