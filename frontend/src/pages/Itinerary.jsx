@@ -6,6 +6,7 @@ import {
   MapPin,
   Pencil,
   Plane,
+  PlaneTakeoff,
   Plus,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -16,6 +17,7 @@ import Footer from '../components/common/Footer'
 import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
+import AdjustPlanDialog from '../components/trips/AdjustPlanDialog'
 import BookingDialog from '../components/trips/BookingDialog'
 import BookingFiles from '../components/trips/BookingFiles'
 import DayWeather from '../components/trips/DayWeather'
@@ -24,14 +26,15 @@ import FreeTime from '../components/trips/FreeTime'
 import TripNotes from '../components/trips/TripNotes'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
+import { sortActivities } from '../utils/bookings'
 import { getFreeTime } from '../utils/freeTime'
+import { getPlanFixes } from '../utils/planFixes'
 import {
   addDays,
   calculateTripDays,
   formatDate,
   formatDayDate,
   getToday,
-  sortByTime,
 } from '../utils/tripDates'
 import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
 
@@ -81,6 +84,7 @@ const Itinerary = () => {
   const [loadedDocuments, setLoadedDocuments] = useState(null)
   // 'flight' or 'hotel' while one is being added
   const [newBooking, setNewBooking] = useState(null)
+  const [isAdjusting, setIsAdjusting] = useState(false)
 
   useEffect(() => {
     if (!tripId || tab !== 'plan') return
@@ -137,9 +141,12 @@ const Itinerary = () => {
       tripDates.includes(date)
     ) ?? tripDates[0]
 
-  const activities = sortByTime(
+  const activities = sortActivities(
     trip?.days.find((day) => day.date === selectedDate)?.activities ?? []
   )
+
+  // What can't happen because of the flights
+  const fixes = trip ? getPlanFixes(trip) : []
 
   const now = new Date()
   const freeTime =
@@ -293,6 +300,31 @@ const Itinerary = () => {
               <TripEssentials key={trip.id} trip={trip} />
             ) : (
               <>
+                {fixes.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3">
+                    <p className="flex min-w-0 items-center gap-3 text-sm text-slate-700">
+                      <PlaneTakeoff
+                        size={18}
+                        className="shrink-0 text-amber-700"
+                      />
+                      <span>
+                        {fixes.length === 1
+                          ? "1 plan doesn't"
+                          : `${fixes.length} plans don't`}{' '}
+                        fit your flights.
+                      </span>
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsAdjusting(true)}
+                      className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                    >
+                      Adjust Plan
+                    </button>
+                  </div>
+                )}
+
                 {/* Days */}
                 <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
                   {tripDates.map((date, index) => {
@@ -354,7 +386,10 @@ const Itinerary = () => {
                         <button
                           key={kind}
                           type="button"
-                          onClick={() => setNewBooking(kind)}
+                          onClick={() => {
+                            setIsAdjusting(false)
+                            setNewBooking(kind)
+                          }}
                           className="flex items-center gap-1.5 rounded-xl border border-indigo-500 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50"
                         >
                           <Icon size={16} />
@@ -408,7 +443,17 @@ const Itinerary = () => {
                     trip={trip}
                     date={selectedDate}
                     onUploaded={handleUploaded}
+                    // Shows only when something doesn't fit
+                    onAdded={() => setIsAdjusting(true)}
                     onClose={() => setNewBooking(null)}
+                  />
+                )}
+
+                {isAdjusting && !newBooking && fixes.length > 0 && (
+                  <AdjustPlanDialog
+                    trip={trip}
+                    fixes={fixes}
+                    onClose={() => setIsAdjusting(false)}
                   />
                 )}
               </>

@@ -13,7 +13,7 @@ import FormField from '../common/FormField'
 import FileField from '../essentials/FileField'
 
 // Adds a flight or hotel the user already booked, with its file if they have it
-const BookingDialog = ({ kind, trip, date, onUploaded, onClose }) => {
+const BookingDialog = ({ kind, trip, date, onAdded, onUploaded, onClose }) => {
   const { saveTrip } = useData()
   const isFlight = kind === 'flight'
   const [form, setForm] = useState({
@@ -68,6 +68,7 @@ const BookingDialog = ({ kind, trip, date, onUploaded, onClose }) => {
       if (!saved) {
         await saveTrip(addToTrip(trip, getPlans()))
         setSaved(first)
+        onAdded()
       }
     } catch (error) {
       setError(`Not added. ${error.details?.[0]?.message ?? error.message}`)
