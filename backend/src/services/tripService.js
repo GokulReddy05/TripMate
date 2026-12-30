@@ -162,29 +162,32 @@ export async function getTrip(userId, tripId) {
   return toTrip(trip)
 }
 
-export async function createTrip(userId, trip) {
-  return prisma.$transaction(async (tx) => {
-    await lockUser(tx, userId)
+// As part of the caller's transaction
+export async function addTrip(tx, userId, trip) {
+  await lockUser(tx, userId)
 
-    if ((await tx.trip.count({ where: { userId } })) >= MAX_TRIPS) {
-      throw new HttpError(
-        409,
-        'too_many_trips',
-        `You can save up to ${MAX_TRIPS} trips. Delete one to add another.`
-      )
-    }
-
-    const { id } = await tx.trip.create({
-      data: { ...toColumns(trip), userId },
-    })
-
-    await addDays(tx, userId, id, trip.days)
-    await addChecklist(tx, id, trip.checklist ?? FIRST_CHECKLIST)
-
-    return toTrip(
-      await tx.trip.findUniqueOrThrow({ where: { id }, include: wholeTrip })
+  if ((await tx.trip.count({ where: { userId } })) >= MAX_TRIPS) {
+    throw new HttpError(
+      409,
+      'too_many_trips',
+      `You can save up to ${MAX_TRIPS} trips. Delete one to add another.`
     )
+  }
+
+  const { id } = await tx.trip.create({
+    data: { ...toColumns(trip), userId },
   })
+
+  await addDays(tx, userId, id, trip.days)
+  await addChecklist(tx, id, trip.checklist ?? FIRST_CHECKLIST)
+
+  return toTrip(
+    await tx.trip.findUniqueOrThrow({ where: { id }, include: wholeTrip })
+  )
+}
+
+export async function createTrip(userId, trip) {
+  return prisma.$transaction((tx) => addTrip(tx, userId, trip))
 }
 
 // Replaces the trip and its days. The checklist is changed separately.
@@ -214,7 +217,7 @@ function insertByTime(activities, activity) {
   activities.splice(index < 0 ? activities.length : index, 0, activity)
 }
 
-function applyChange(trip, days, change) {
+function applyChange({ startDate, endDate }, days, change) {
   let before = null
 
   if (change.action !== 'add') {
@@ -246,11 +249,11 @@ function applyChange(trip, days, change) {
     : { ...change.activity, date: change.date }
   const { date, ...activity } = after
 
-  if (date < trip.startDate || date > trip.endDate) {
+  if (date < startDate || date > endDate) {
     throw new HttpError(
       409,
       'outside_trip',
-      'That day is outside your trip dates. You can change the dates on the trip page.'
+      'That day is outside your trip dates.'
     )
   }
 
@@ -268,12 +271,29 @@ function applyChange(trip, days, change) {
   return { action: change.action, before, after }
 }
 
-// Adds, updates or removes single activities, as part of the caller's
-// transaction. The trip is read after locking it, so changes saved a moment
-// ago are kept. getChanges receives the trip and returns a list of
-// { action, date, activity }, { action, activityId, fields } or
-// { action, activityId }.
-export async function changeActivities(tx, userId, tripId, getChanges) {
+// The days of a trip with new dates. With movePlan, every day moves as far as
+// the first day does.
+function moveDays(trip, dates) {
+  const shift = dates.movePlan
+    ? toDate(dates.startDate) - toDate(trip.startDate)
+    : 0
+
+  return new Map(
+    trip.days.map(({ date, activities }) => [
+      toText(new Date(toDate(date).getTime() + shift)),
+      [...activities],
+    ])
+  )
+}
+
+// Changes parts of a trip, as part of the caller's transaction. The trip is
+// read after locking it, so changes saved a moment ago are kept. getChanges
+// receives the trip and returns:
+// - dates: { startDate, endDate, movePlan }
+// - activities: a list of { action, date, activity },
+//   { action, activityId, fields } or { action, activityId }
+// - checklist: the whole new checklist, or null to keep it
+export async function changeTrip(tx, userId, tripId, getChanges) {
   await lockTrip(tx, userId, tripId)
 
   const find = async () =>
@@ -284,12 +304,25 @@ export async function changeActivities(tx, userId, tripId, getChanges) {
       })
     )
   const before = await find()
-  const days = new Map(
-    before.days.map(({ date, activities }) => [date, [...activities]])
-  )
-  const changes = (await getChanges(before)).map((change) =>
-    applyChange(before, days, change)
-  )
+  const { dates, activities, checklist } = await getChanges(before)
+  const { startDate, endDate } = dates
+  const days = moveDays(before, dates)
+  const changes = activities.map((change) => applyChange(dates, days, change))
+
+  // Never throw plans away without being asked to
+  for (const [date, planned] of days) {
+    if (date >= startDate && date <= endDate) continue
+
+    if (planned.length > 0) {
+      throw new HttpError(
+        409,
+        'day_has_plans',
+        `These activities would fall outside the new dates: ${planned.map(({ title }) => title).join(', ')}. Move or remove them first.`
+      )
+    }
+
+    days.delete(date)
+  }
 
   await tx.day.deleteMany({ where: { tripId } })
   await addDays(
@@ -298,9 +331,15 @@ export async function changeActivities(tx, userId, tripId, getChanges) {
     tripId,
     [...days].map(([date, activities]) => ({ date, activities }))
   )
+
+  if (checklist) {
+    await tx.checklistItem.deleteMany({ where: { tripId } })
+    await addChecklist(tx, tripId, checklist)
+  }
+
   await tx.trip.update({
     where: { id: tripId },
-    data: { updatedAt: new Date() },
+    data: { startDate: toDate(startDate), endDate: toDate(endDate) },
   })
 
   return { before, trip: await find(), changes }
