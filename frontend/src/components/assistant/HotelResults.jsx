@@ -1,12 +1,14 @@
 import { BedDouble, ExternalLink, MapPin, Star } from 'lucide-react'
+import { planFoundHotel } from '../../utils/bookings'
 import { formatDate } from '../../utils/tripDates'
+import AddToTripButton from './AddToTripButton'
 
 function countText(amount, word) {
   return `${amount} ${word}${amount === 1 ? '' : 's'}`
 }
 
 // Hotels under an answer, in a row that scrolls sideways
-const HotelResults = ({ stay, hotels }) => {
+const HotelResults = ({ stay, hotels, onAdded }) => {
   return (
     <section aria-label={`Hotels in ${stay.place}`} className="sm:ml-12">
       <p className="text-xs text-slate-500">
@@ -96,6 +98,14 @@ const HotelResults = ({ stay, hotels }) => {
                 View Deal
                 <ExternalLink size={14} />
               </a>
+
+              <AddToTripButton
+                name={hotel.name}
+                getPlans={() =>
+                  planFoundHotel(hotel, stay)
+                }
+                onAdded={onAdded}
+              />
             </div>
           </li>
         ))}

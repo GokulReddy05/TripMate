@@ -288,15 +288,22 @@ const Assistant = () => {
                 </div>
 
                 {results[message.id]?.flights && (
-                  <FlightResults {...results[message.id].flights} />
+                  <FlightResults
+                    {...results[message.id].flights}
+                    onAdded={() => setTripChange(null)}
+                  />
                 )}
                 {results[message.id]?.hotels && (
-                  <HotelResults {...results[message.id].hotels} />
+                  <HotelResults
+                    {...results[message.id].hotels}
+                    onAdded={() => setTripChange(null)}
+                  />
                 )}
               </Fragment>
             ))}
 
-            {/* Undo is only safe until the next request */}
+            {/* Undo is only safe until the next request, or until something is
+                added to a trip */}
             {tripChange && !pending && (
               <TripChange
                 kind={tripChange.kind}

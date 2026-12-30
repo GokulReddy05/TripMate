@@ -1,11 +1,13 @@
 import { ExternalLink } from 'lucide-react'
 import { useData } from '../../context/useData'
+import { planFoundFlight } from '../../utils/bookings'
 import {
   formatDuration,
   formatPrice,
   getGoogleFlightsUrl,
 } from '../../utils/flightInfo'
 import { formatDate, formatDayDate, formatTime } from '../../utils/tripDates'
+import AddToTripButton from './AddToTripButton'
 import AirlineLogo from './AirlineLogo'
 
 function getStops({ stops, via }) {
@@ -52,7 +54,7 @@ const FlightLeg = ({ leg, label }) => {
 }
 
 // Flights under an answer, in a row that scrolls sideways
-const FlightResults = ({ search, flights }) => {
+const FlightResults = ({ search, flights, onAdded }) => {
   const { fromAirport, toAirport, departDate, returnDate, adults, currency } =
     search
 
@@ -113,6 +115,17 @@ const FlightResults = ({ search, flights }) => {
                 View Deal
                 <ExternalLink size={14} />
               </a>
+
+              <AddToTripButton
+                name={names}
+                getPlans={() =>
+                  planFoundFlight(
+                    { outbound, inbound, price },
+                    search
+                  )
+                }
+                onAdded={onAdded}
+              />
             </li>
           )
         })}
