@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../middleware/errors.js'
 import { MAX_ACTIVITIES_PER_DAY } from '../schemas/tripSchemas.js'
+import { deleteDocuments } from './documentService.js'
 
 const MAX_TRIPS = 100
 const FIRST_CHECKLIST = [
@@ -346,6 +347,8 @@ export async function changeTrip(tx, userId, tripId, getChanges) {
 }
 
 export async function deleteTrip(userId, tripId) {
+  await deleteDocuments(userId, tripId)
+
   const { count } = await prisma.trip.deleteMany({
     where: { id: tripId, userId },
   })
