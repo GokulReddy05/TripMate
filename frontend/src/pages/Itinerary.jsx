@@ -195,7 +195,7 @@ const Itinerary = () => {
               })}
             </div>
 
-            <div className="mt-2 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
               {/* Selected day */}
               <section className="min-w-0 rounded-3xl bg-white px-6 py-5 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
