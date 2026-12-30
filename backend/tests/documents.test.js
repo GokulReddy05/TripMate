@@ -165,6 +165,32 @@ test("nobody can reach another user's documents or trips", async () => {
   assert.equal(filesOf(asha).length, 1)
 })
 
+test('the database refuses a document for a trip of someone else', async () => {
+  const trip = await newTrip(asha)
+  const add = (user) =>
+    prisma.document.create({
+      data: {
+        userId: user.id,
+        tripId: trip,
+        filePath: `${user.id}/owner-check`,
+        sizeBytes: 1,
+        type: 'other',
+        name: 'Test',
+        mimeType: 'application/pdf',
+      },
+    })
+
+  // P2003: a foreign key doesn't match
+  await assert.rejects(add(ravi), { code: 'P2003' })
+
+  const { id } = await add(asha)
+  await assert.rejects(
+    prisma.document.update({ where: { id }, data: { userId: ravi.id } }),
+    { code: 'P2003' }
+  )
+  await prisma.document.delete({ where: { id } })
+})
+
 test('nothing is lost or left behind when the storage is down', async () => {
   const before = await list()
   isStorageDown = true
