@@ -144,8 +144,7 @@ model TripNote {
 model Document {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  // Empty for passports and visas, which are for every trip
-  tripId    String?   @map("trip_id") @db.Uuid
+  tripId    String    @map("trip_id") @db.Uuid
   type      String
   name      String
   filePath  String    @unique @map("file_path")
@@ -155,10 +154,10 @@ model Document {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   // A trip can only go after its files are gone
-  trip      Trip?     @relation(fields: [tripId], references: [id], onDelete: NoAction)
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: NoAction)
 
   @@index([userId, createdAt])
-  @@index([tripId])
+  @@index([tripId, createdAt])
   @@map("documents")
 }
 
