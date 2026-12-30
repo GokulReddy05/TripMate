@@ -5,6 +5,11 @@ export async function fetchDocuments(tripId) {
   return (await callApi(`/trips/${tripId}/documents`)).documents
 }
 
+// Those with an expiry date, of all trips that aren't over
+export async function fetchExpiringDocuments() {
+  return (await callApi('/documents/expiring')).documents
+}
+
 // Returns the saved document
 export async function uploadDocument(tripId, { file, type, name, expiresOn }) {
   const form = new FormData()

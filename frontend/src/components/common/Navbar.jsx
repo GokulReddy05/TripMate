@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  BellDotIcon,
   ChevronDown,
   Luggage,
   Menu,
@@ -11,6 +10,7 @@ import {
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { useData } from '../../context/useData'
+import NotificationBell from './NotificationBell'
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -91,15 +91,7 @@ const Navbar = () => {
       <div className="flex items-center gap-2 lg:gap-5">
 
         {/* Notification */}
-        <button
-          className="relative rounded-full p-2 text-slate-600 transition hover:bg-slate-100 hover:text-indigo-600"
-          aria-label="Notifications"
-        >
-          <BellDotIcon size={22} />
-
-          {/* Notification dot */}
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+        {profile && <NotificationBell />}
 
 
         {/* Profile */}
