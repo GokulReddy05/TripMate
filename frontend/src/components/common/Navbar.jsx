@@ -16,7 +16,6 @@ const navLinks = [
   { to: '/', label: 'Home' },
   { to: '/explore', label: 'Explore' },
   { to: '/itinerary', label: 'Itinerary' },
-  { to: '/essentials', label: 'Essentials' },
   { to: '/ai', label: 'AI Assistant' },
   { to: '/trips', label: 'Trips' },
 ]
@@ -61,7 +60,7 @@ const Navbar = () => {
             Trip<span className="text-indigo-600">Mate</span>
           </h1>
 
-          <p className="hidden text-xs text-slate-500 sm:block lg:hidden xl:block">
+          <p className="hidden text-xs text-slate-500 sm:block">
             Plan, Organize, Remember.
           </p>
         </div>
@@ -69,7 +68,7 @@ const Navbar = () => {
 
 
       {/* Navigation */}
-      <div className="hidden items-center gap-5 whitespace-nowrap lg:flex xl:gap-8">
+      <div className="hidden items-center gap-8 lg:flex">
         {navLinks.map((link) => (
           <NavLink
             key={link.to}
@@ -88,7 +87,7 @@ const Navbar = () => {
 
 
       {/* Actions */}
-      <div className="flex items-center gap-2 whitespace-nowrap xl:gap-5">
+      <div className="flex items-center gap-2 lg:gap-5">
 
         {/* Notification */}
         <button

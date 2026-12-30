@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { CalendarDays, MapPin, Pencil, Plus } from 'lucide-react'
+import { CalendarDays, Luggage, MapPin, Pencil, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchIsAiReady } from '../api/ai'
 import { fetchWeather } from '../api/trips'
@@ -8,6 +8,7 @@ import Navbar from '../components/common/Navbar'
 import PageHeader from '../components/common/PageHeader'
 import ActivityItem from '../components/trips/ActivityItem'
 import DayWeather from '../components/trips/DayWeather'
+import TripEssentials from '../components/essentials/TripEssentials'
 import FreeTime from '../components/trips/FreeTime'
 import TripNotes from '../components/trips/TripNotes'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
@@ -23,8 +24,14 @@ import {
 } from '../utils/tripDates'
 import { formatDestination, getNextTrip, sortTrips } from '../utils/tripInfo'
 
+const tabs = [
+  { value: 'plan', label: 'Day Plan', icon: CalendarDays },
+  { value: 'essentials', label: 'Essentials', icon: Luggage },
+]
+
 const Itinerary = () => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'essentials' ? 'essentials' : 'plan'
 
   const trips = sortTrips(useData().trips)
   const trip =
@@ -184,7 +191,7 @@ const Itinerary = () => {
                     aria-label="Choose a trip"
                     value={trip.id}
                     onChange={(e) =>
-                      setSearchParams({ trip: e.target.value })
+                      setSearchParams({ trip: e.target.value, tab })
                     }
                     className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-400 sm:max-w-60"
                   >
@@ -206,82 +213,115 @@ const Itinerary = () => {
               </div>
             </section>
 
-            {/* Days */}
-            <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-              {tripDates.map((date, index) => {
-                const isSelected = date === selectedDate
-
-                return (
-                  <button
-                    key={date}
-                    type="button"
-                    onClick={() =>
-                      setSearchParams({ trip: trip.id, date })
-                    }
-                    aria-pressed={isSelected}
-                    className={`shrink-0 rounded-2xl border px-5 py-3 text-center transition ${
-                      isSelected
-                        ? 'border-indigo-400 bg-indigo-50 text-indigo-600'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200'
-                    }`}
-                  >
-                    <span className="block text-sm font-bold">
-                      {date === today ? 'Today' : `Day ${index + 1}`}
-                    </span>
-
-                    <span className="mt-0.5 block text-xs">
-                      {formatDayDate(date)}
-                    </span>
-                  </button>
-                )
-              })}
+            {/* Tabs */}
+            <div className="mt-4 flex gap-2 self-start rounded-2xl bg-white p-1.5 shadow-sm">
+              {tabs.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() =>
+                    // Keeps the chosen day
+                    setSearchParams((current) => {
+                      current.set('trip', trip.id)
+                      current.set('tab', value)
+                      return current
+                    })
+                  }
+                  aria-pressed={tab === value}
+                  className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold transition lg:flex-none ${
+                    tab === value
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-600'
+                  }`}
+                >
+                  <Icon size={16} />
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <div className="mt-2 grid gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
-              {/* Selected day */}
-              <section className="min-w-0 rounded-3xl bg-white px-6 py-6 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900">
-                      Day {tripDates.indexOf(selectedDate) + 1}
-                    </h2>
+            {tab === 'essentials' ? (
+              <TripEssentials key={trip.id} trip={trip} />
+            ) : (
+              <>
+                {/* Days */}
+                <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+                  {tripDates.map((date, index) => {
+                    const isSelected = date === selectedDate
 
-                    <p className="mt-1 text-sm font-medium text-slate-600">
-                      {activities.length}{' '}
-                      {activities.length === 1 ? 'Activity' : 'Activities'}
-                    </p>
-                  </div>
+                    return (
+                      <button
+                        key={date}
+                        type="button"
+                        onClick={() =>
+                          setSearchParams({ trip: trip.id, date })
+                        }
+                        aria-pressed={isSelected}
+                        className={`shrink-0 rounded-2xl border px-5 py-3 text-center transition ${
+                          isSelected
+                            ? 'border-indigo-400 bg-indigo-50 text-indigo-600'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200'
+                        }`}
+                      >
+                        <span className="block text-sm font-bold">
+                          {date === today ? 'Today' : `Day ${index + 1}`}
+                        </span>
 
-                  {/* Weather */}
-                  {dayWeather && <DayWeather weather={dayWeather} />}
-
-                  {weather?.error && (
-                    <p className="max-w-48 text-right text-xs text-slate-500">
-                      {weather.error}
-                    </p>
-                  )}
+                        <span className="mt-0.5 block text-xs">
+                          {formatDayDate(date)}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
 
-                <div className="mt-2">
-                  {activities.length === 0 ? (
-                    <p className="py-10 text-center text-sm text-slate-500">
-                      Nothing planned for this day yet.
-                    </p>
-                  ) : (
-                    activities.map((activity) => (
-                      <Fragment key={activity.id}>
-                        {showFreeTime(activity.id)}
-                        <ActivityItem activity={activity} isLarge />
-                      </Fragment>
-                    ))
-                  )}
+                <div className="mt-2 grid gap-4 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
+                  {/* Selected day */}
+                  <section className="min-w-0 rounded-3xl bg-white px-6 py-6 shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-2xl font-bold text-slate-900">
+                          Day {tripDates.indexOf(selectedDate) + 1}
+                        </h2>
 
-                  {showFreeTime(null)}
+                        <p className="mt-1 text-sm font-medium text-slate-600">
+                          {activities.length}{' '}
+                          {activities.length === 1 ? 'Activity' : 'Activities'}
+                        </p>
+                      </div>
+
+                      {/* Weather */}
+                      {dayWeather && <DayWeather weather={dayWeather} />}
+
+                      {weather?.error && (
+                        <p className="max-w-48 text-right text-xs text-slate-500">
+                          {weather.error}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-2">
+                      {activities.length === 0 ? (
+                        <p className="py-10 text-center text-sm text-slate-500">
+                          Nothing planned for this day yet.
+                        </p>
+                      ) : (
+                        activities.map((activity) => (
+                          <Fragment key={activity.id}>
+                            {showFreeTime(activity.id)}
+                            <ActivityItem activity={activity} isLarge />
+                          </Fragment>
+                        ))
+                      )}
+
+                      {showFreeTime(null)}
+                    </div>
+                  </section>
+
+                  <TripNotes key={trip.id} tripId={trip.id} />
                 </div>
-              </section>
-
-              <TripNotes key={trip.id} tripId={trip.id} />
-            </div>
+              </>
+            )}
           </>
         )}
       </main>
