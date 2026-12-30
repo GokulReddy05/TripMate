@@ -20,6 +20,10 @@ if (database.name !== 'tripmate_test') {
   throw new Error('Use "npm test", which runs on the test database.')
 }
 
+if (env.DOCUMENTS_BUCKET !== 'documents-test') {
+  throw new Error('Use "npm test", which uses the test bucket.')
+}
+
 export const ORIGIN = env.APP_ORIGINS[0]
 
 // Starts an app on a free port and returns a function for calling it
@@ -30,7 +34,9 @@ export async function startServer(testApp = app) {
   const baseUrl = `http://localhost:${server.address().port}`
 
   async function request(method, path, { body, cookie, origin = ORIGIN } = {}) {
-    const headers = { 'Content-Type': 'application/json' }
+    const isForm = body instanceof FormData
+    // fetch sets the type of a form itself
+    const headers = isForm ? {} : { 'Content-Type': 'application/json' }
     if (origin) headers.Origin = origin
     if (cookie) headers.Cookie = cookie
 
@@ -38,7 +44,7 @@ export async function startServer(testApp = app) {
       method,
       headers,
       redirect: 'manual',
-      body: typeof body === 'object' ? JSON.stringify(body) : body,
+      body: typeof body === 'object' && !isForm ? JSON.stringify(body) : body,
     })
     const text = await res.text()
 
