@@ -1,0 +1,192 @@
+import { z } from 'zod'
+import { findPlace } from '../lib/photon.js'
+import { searchHotels } from '../lib/trivago.js'
+import { HttpError } from '../middleware/errors.js'
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+const MAX_NIGHTS = 30
+const MAX_GUESTS = 12
+const MAX_ROOMS = 6
+
+// trivago has a site for each country, with prices in its currency
+const markets = {
+  INR: 'IN',
+  USD: 'US',
+  EUR: 'DE',
+  GBP: 'GB',
+  CHF: 'CH',
+  AUD: 'AU',
+  CAD: 'CA',
+  JPY: 'JP',
+  SGD: 'SG',
+  AED: 'AE',
+}
+const currencyByTimeZone = [
+  [/^Asia\/(Kolkata|Calcutta)$/, 'INR'],
+  [/^Europe\/London$/, 'GBP'],
+  [/^Europe\/Zurich$/, 'CHF'],
+  [/^Europe\//, 'EUR'],
+  [/^Australia\//, 'AUD'],
+  [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax)$/, 'CAD'],
+  [/^Asia\/Tokyo$/, 'JPY'],
+  [/^Asia\/Singapore$/, 'SGD'],
+  [/^Asia\/Dubai$/, 'AED'],
+]
+
+const needs = [
+  'freeCancellation',
+  'breakfastIncluded',
+  'freeWiFi',
+  'parking',
+  'pool',
+  'kitchen',
+  'petFriendly',
+]
+
+// How the AI asks for a search. Every field is always there, because not every
+// AI service allows optional ones.
+export const hotelSearchSchema = {
+  type: 'object',
+  properties: {
+    wanted: { type: 'boolean' },
+    place: { type: 'string' },
+    country: { type: 'string' },
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    guests: { type: 'integer' },
+    rooms: { type: 'integer' },
+    maxPricePerNight: { type: 'integer' },
+    currency: { type: 'string', enum: ['any', ...Object.keys(markets)] },
+    minRating: { type: 'string', enum: ['any', '7', '8'] },
+    minStars: { type: 'integer' },
+    needs: { type: 'array', items: { type: 'string', enum: needs } },
+  },
+  required: [
+    'wanted',
+    'place',
+    'country',
+    'checkIn',
+    'checkOut',
+    'guests',
+    'rooms',
+    'maxPricePerNight',
+    'currency',
+    'minRating',
+    'minStars',
+    'needs',
+  ],
+  additionalProperties: false,
+}
+
+const countSchema = z.number().int().min(0).catch(0)
+const searchSchema = z.object({
+  place: z.string().trim().max(200).catch(''),
+  country: z.string().trim().max(100).catch(''),
+  checkIn: z.iso.date().or(z.literal('')).catch(''),
+  checkOut: z.iso.date().or(z.literal('')).catch(''),
+  guests: countSchema,
+  rooms: countSchema,
+  maxPricePerNight: countSchema,
+  currency: z.enum(Object.keys(markets)).nullable().catch(null),
+  minRating: z.enum(['7', '8']).nullable().catch(null),
+  minStars: countSchema,
+  needs: z.array(z.enum(needs)).catch([]),
+})
+
+const toDate = (ms) => new Date(ms).toISOString().slice(0, 10)
+
+function wrongSearch(message) {
+  return new HttpError(400, 'invalid_hotel_search', message)
+}
+
+function getStay({ checkIn, checkOut }, trip) {
+  const start = checkIn || trip?.startDate
+  if (!start) throw wrongSearch('The dates are missing.')
+
+  // A trip of one day still needs one night
+  const nextDay = toDate(Date.parse(start) + MS_PER_DAY)
+  let end = checkOut || (checkIn ? nextDay : trip.endDate)
+  if (!checkOut && end <= start) end = nextDay
+
+  const nights = (Date.parse(end) - Date.parse(start)) / MS_PER_DAY
+
+  // Yesterday in UTC can still be today where the user is
+  if (start < toDate(Date.now() - MS_PER_DAY)) {
+    throw wrongSearch('The first night is in the past.')
+  }
+  if (nights < 1) throw wrongSearch('Check-out must be after check-in.')
+  if (nights > MAX_NIGHTS) {
+    throw wrongSearch(`A stay can have up to ${MAX_NIGHTS} nights.`)
+  }
+
+  return { checkIn: start, checkOut: end }
+}
+
+async function getPlace({ place, country }, trip) {
+  const destination = trip?.destination
+
+  if (!place && !destination) throw wrongSearch('The place is missing.')
+  if (!place && destination.latitude !== null && destination.longitude !== null) {
+    return destination
+  }
+
+  const name = place || destination.name
+  const found = await findPlace(name, place ? country : destination.country)
+
+  if (!found) throw wrongSearch(`${name} was not found on the map.`)
+
+  return found
+}
+
+// Real hotels for what the AI asked, with the trip filling in what is missing.
+// Only the place, the dates and these wishes are sent, nothing about the user.
+export async function findHotels(request, { trip, timeZone }) {
+  const search = searchSchema.parse(request)
+  const stay = getStay(search, trip)
+  const place = await getPlace(search, trip)
+  const currency =
+    search.currency ??
+    currencyByTimeZone.find(([zone]) => zone.test(timeZone))?.[1] ??
+    'USD'
+  const guests = Math.min(
+    search.guests || (trip?.travelType === 'Solo' ? 1 : 2),
+    MAX_GUESTS
+  )
+  const rooms = Math.min(
+    search.rooms || Math.ceil(guests / 2),
+    guests,
+    MAX_ROOMS
+  )
+  const { minStars, minRating, maxPricePerNight } = search
+
+  const hotels = await searchHotels({
+    latitude: place.latitude,
+    longitude: place.longitude,
+    arrival: stay.checkIn,
+    departure: stay.checkOut,
+    adults: guests,
+    rooms,
+    country: markets[currency],
+    currency,
+    language: currency === 'INR' ? 'EN_IN' : 'EN_US',
+    ...(search.needs.length > 0 && {
+      filters: Object.fromEntries(search.needs.map((need) => [need, true])),
+    }),
+    ...(minRating && { review_rating: { [`rating${minRating}0`]: true } }),
+    ...(minStars > 1 && {
+      hotel_rating: Object.fromEntries(
+        [1, 2, 3, 4, 5]
+          .filter((stars) => stars >= Math.min(minStars, 5))
+          .map((stars) => [`${stars}star`, true])
+      ),
+    }),
+    ...(maxPricePerNight > 0 && {
+      price_range: { maxPrice: maxPricePerNight, budgetType: 'PRICE_PER_NIGHT' },
+    }),
+  })
+
+  return {
+    stay: { place: place.name, ...stay, guests, rooms, currency },
+    hotels,
+  }
+}
