@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { findPlace } from '../lib/photon.js'
+import { findPlace } from '../lib/places.js'
 import { HttpError } from '../middleware/errors.js'
 import { noteKindSchema, noteTextSchema } from '../schemas/noteSchemas.js'
 import {

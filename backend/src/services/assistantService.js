@@ -12,6 +12,7 @@ import {
 import { listMessages, saveMessages } from './chatService.js'
 import { findFlights } from './flightService.js'
 import { findHotels } from './hotelService.js'
+import { describeCompared, describeNothing } from './nearbyDates.js'
 import { getProfile } from './profileService.js'
 import {
   applyRequest,
@@ -91,7 +92,17 @@ async function think(state) {
       (state.foundHotels || state.foundFlights) &&
       error instanceof HttpError
     ) {
-      return { answer: { reply: 'Here is what I found for your dates.' } }
+      const isOtherDates = [state.foundHotels, state.foundFlights].some(
+        (found) => found?.compared
+      )
+
+      return {
+        answer: {
+          reply: isOtherDates
+            ? 'Here is what I found. I also looked at the days around yours, so check the dates shown above each list.'
+            : 'Here is what I found for your dates.',
+        },
+      }
     }
 
     throw error
@@ -147,8 +158,8 @@ async function checkHotels(state) {
               id: `h${index + 1}`,
               ...hotel,
             }))
-          )}. Put the ids of the 3 to 6 that fit best in "hotelIds", best first. The app shows them as cards with photo, price and link.`
-        : `No hotels were found for ${JSON.stringify(found.stay)}. Say so, and suggest what to change, such as the price or the dates.`
+          )}. Put the ids of the 3 to 6 that fit best in "hotelIds", best first. The app shows them as cards with photo, price and link.${describeCompared(found, found.asked, 'hotels')}`
+        : `${describeNothing('hotels', found.stay, found)} Say so, and suggest what to change, such as the price or the place.`
   } catch (error) {
     if (!(error instanceof HttpError)) throw error
 
@@ -180,8 +191,8 @@ async function checkFlights(state) {
               id: `f${index + 1}`,
               ...flight,
             }))
-          )}. Check that the cities and countries are the ones the user means. If not, show none and ask. Otherwise put the ids of the 3 to 6 that fit best in "flightIds", best first. The app shows them as cards with times, price and link.`
-        : `No flights were found for ${JSON.stringify(found.search)}. Say so, and suggest what to change, such as another airport nearby or other dates.`
+          )}. Check that the cities and countries are the ones the user means. If not, show none and ask. Otherwise put the ids of the 3 to 6 that fit best in "flightIds", best first. The app shows them as cards with times, price and link.${describeCompared(found, found.asked, 'flights')}`
+        : `${describeNothing('flights', found.search, found)} Say so, and suggest what to change, such as another airport nearby.`
   } catch (error) {
     if (!(error instanceof HttpError)) throw error
 

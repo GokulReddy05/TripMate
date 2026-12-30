@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { currencies } from '../lib/currency.js'
 import { searchFlights } from '../lib/kiwi.js'
 import { HttpError } from '../middleware/errors.js'
+import { addDays, NEARBY_DAYS, searchNearby } from './nearbyDates.js'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 const MAX_ADULTS = 9
@@ -14,6 +15,7 @@ export const flightSearchSchema = {
   type: 'object',
   properties: {
     wanted: { type: 'boolean' },
+    nearbyDates: { type: 'boolean' },
     fromAirport: { type: 'string' },
     toAirport: { type: 'string' },
     departDate: { type: 'string' },
@@ -27,6 +29,7 @@ export const flightSearchSchema = {
   },
   required: [
     'wanted',
+    'nearbyDates',
     'fromAirport',
     'toAirport',
     'departDate',
@@ -53,6 +56,7 @@ const airportSchema = z
 const dateSchema = z.iso.date().or(z.literal('')).catch('')
 const countSchema = z.number().int().min(0).catch(0)
 const searchSchema = z.object({
+  nearbyDates: z.boolean().catch(false),
   fromAirport: airportSchema,
   toAirport: airportSchema,
   departDate: dateSchema,
@@ -92,8 +96,33 @@ function getDates({ departDate, returnDate, isOneWay }, trip) {
   return { departDate: depart, returnDate: back }
 }
 
+// The dates of a list with flights on different days, closest first
+function groupByDates(flights, { start, end }) {
+  const groups = new Map()
+
+  for (const flight of flights) {
+    const dates = {
+      start: flight.outbound.departure.slice(0, 10),
+      end: flight.inbound?.departure.slice(0, 10) ?? null,
+    }
+    const key = `${dates.start} ${dates.end}`
+
+    if (!groups.has(key)) groups.set(key, { dates, list: [] })
+    groups.get(key).list.push(flight)
+  }
+
+  const getDistance = ({ dates }) =>
+    Math.abs(Date.parse(dates.start) - Date.parse(start)) +
+    (end ? Math.abs(Date.parse(dates.end) - Date.parse(end)) : 0)
+
+  return [...groups.values()]
+    .filter(({ dates }) => dates.start !== start || dates.end !== end)
+    .toSorted((a, b) => getDistance(a) - getDistance(b))
+}
+
 // Real flights for what the AI asked, with the trip filling in what is missing.
 // Nothing about the user is sent, only the airports, dates and these wishes.
+// The flights can be on other dates than asked for, see searchNearby.
 export async function findFlights(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
   const { fromAirport, toAirport, directOnly, maxTotalPrice } = search
@@ -104,18 +133,16 @@ export async function findFlights(request, { trip, currency: usual }) {
     )
   }
 
-  const dates = getDates(search, trip)
+  const asked = getDates(search, trip)
   const currency = search.currency ?? usual
   const adults = Math.min(
     search.adults || (trip && trip.travelType !== 'Solo' ? 2 : 1),
     MAX_ADULTS
   )
 
-  const flights = await searchFlights({
+  const wishes = {
     flyFrom: fromAirport,
     flyTo: toAirport,
-    departureDate: toKiwiDate(dates.departDate),
-    ...(dates.returnDate && { returnDate: toKiwiDate(dates.returnDate) }),
     adults,
     currency,
     sort: sortings[search.sortBy],
@@ -123,10 +150,48 @@ export async function findFlights(request, { trip, currency: usual }) {
     allow_self_transfer: false,
     ...(directOnly && { max_sector_stopovers: 0 }),
     ...(maxTotalPrice > 0 && { price_to: maxTotalPrice }),
+  }
+  const { dates, list, compared } = await searchNearby({
+    dates: { start: asked.departDate, end: asked.returnDate },
+    wantsNearby: search.nearbyDates,
+    search: ({ start, end }) =>
+      searchFlights({
+        ...wishes,
+        departureDate: toKiwiDate(start),
+        ...(end && { returnDate: toKiwiDate(end) }),
+      }),
+    // One search for all days, because Kiwi.com refuses many quick ones
+    searchOthers: async ({ start, end }) => {
+      const today = new Date().toISOString().slice(0, 10)
+      const first = addDays(start, -NEARBY_DAYS)
+      const flights = await searchFlights({
+        ...wishes,
+        sort: sortings.cheapest,
+        departureDate: toKiwiDate(first < today ? today : first),
+        departureDateTo: toKiwiDate(addDays(start, NEARBY_DAYS)),
+        ...(end && {
+          returnDate: toKiwiDate(end),
+          returnDateFlexDays: NEARBY_DAYS,
+        }),
+      })
+
+      return groupByDates(flights, { start, end })
+    },
+    getPrice: (flight) => flight.price,
   })
 
   return {
-    search: { fromAirport, toAirport, ...dates, adults, currency },
-    flights,
+    search: {
+      fromAirport,
+      toAirport,
+      departDate: dates.start,
+      returnDate: dates.end,
+      adults,
+      currency,
+    },
+    flights: list,
+    asked,
+    dates,
+    compared,
   }
 }

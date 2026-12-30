@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import { findPlace } from '../lib/photon.js'
+import { findPlace } from '../lib/places.js'
 import { searchHotels } from '../lib/trivago.js'
 import { HttpError } from '../middleware/errors.js'
+import { addDays, getOtherDates, searchNearby } from './nearbyDates.js'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 const MAX_NIGHTS = 30
@@ -37,6 +38,7 @@ export const hotelSearchSchema = {
   type: 'object',
   properties: {
     wanted: { type: 'boolean' },
+    nearbyDates: { type: 'boolean' },
     place: { type: 'string' },
     country: { type: 'string' },
     checkIn: { type: 'string' },
@@ -51,6 +53,7 @@ export const hotelSearchSchema = {
   },
   required: [
     'wanted',
+    'nearbyDates',
     'place',
     'country',
     'checkIn',
@@ -68,6 +71,7 @@ export const hotelSearchSchema = {
 
 const countSchema = z.number().int().min(0).catch(0)
 const searchSchema = z.object({
+  nearbyDates: z.boolean().catch(false),
   place: z.string().trim().max(200).catch(''),
   country: z.string().trim().max(100).catch(''),
   checkIn: z.iso.date().or(z.literal('')).catch(''),
@@ -81,7 +85,8 @@ const searchSchema = z.object({
   needs: z.array(z.enum(needs)).catch([]),
 })
 
-const toDate = (ms) => new Date(ms).toISOString().slice(0, 10)
+// '₹14,000' as 14000
+const toNumber = (price) => Number(price.replace(/[^\d.]/g, '')) || Infinity
 
 function wrongSearch(message) {
   return new HttpError(400, 'invalid_hotel_search', message)
@@ -92,14 +97,14 @@ function getStay({ checkIn, checkOut }, trip) {
   if (!start) throw wrongSearch('The dates are missing.')
 
   // A trip of one day still needs one night
-  const nextDay = toDate(Date.parse(start) + MS_PER_DAY)
+  const nextDay = addDays(start, 1)
   let end = checkOut || (checkIn ? nextDay : trip.endDate)
   if (!checkOut && end <= start) end = nextDay
 
   const nights = (Date.parse(end) - Date.parse(start)) / MS_PER_DAY
 
   // Yesterday in UTC can still be today where the user is
-  if (start < toDate(Date.now() - MS_PER_DAY)) {
+  if (start < addDays(new Date().toISOString().slice(0, 10), -1)) {
     throw wrongSearch('The first night is in the past.')
   }
   if (nights < 1) throw wrongSearch('Check-out must be after check-in.')
@@ -114,7 +119,16 @@ async function getPlace({ place, country }, trip) {
   const destination = trip?.destination
 
   if (!place && !destination) throw wrongSearch('The place is missing.')
-  if (!place && destination.latitude !== null && destination.longitude !== null) {
+
+  // The AI sometimes repeats the trip's own place
+  const isTripPlace =
+    !place || place.toLowerCase() === destination?.name.toLowerCase()
+
+  if (
+    isTripPlace &&
+    destination.latitude !== null &&
+    destination.longitude !== null
+  ) {
     return destination
   }
 
@@ -128,6 +142,7 @@ async function getPlace({ place, country }, trip) {
 
 // Real hotels for what the AI asked, with the trip filling in what is missing.
 // Only the place, the dates and these wishes are sent, nothing about the user.
+// The stay can have other dates than asked for, see searchNearby.
 export async function findHotels(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
   const stay = getStay(search, trip)
@@ -144,11 +159,9 @@ export async function findHotels(request, { trip, currency: usual }) {
   )
   const { minStars, minRating, maxPricePerNight } = search
 
-  const hotels = await searchHotels({
+  const wishes = {
     latitude: place.latitude,
     longitude: place.longitude,
-    arrival: stay.checkIn,
-    departure: stay.checkOut,
     adults: guests,
     rooms,
     country: markets[currency],
@@ -168,10 +181,40 @@ export async function findHotels(request, { trip, currency: usual }) {
     ...(maxPricePerNight > 0 && {
       price_range: { maxPrice: maxPricePerNight, budgetType: 'PRICE_PER_NIGHT' },
     }),
+  }
+  const searchDates = ({ start, end }) =>
+    searchHotels({ ...wishes, arrival: start, departure: end })
+
+  const { dates, list, compared } = await searchNearby({
+    dates: { start: stay.checkIn, end: stay.checkOut },
+    wantsNearby: search.nearbyDates,
+    search: searchDates,
+    searchOthers: async (dates) => {
+      const options = await Promise.all(
+        getOtherDates(dates).map(async (other) => ({
+          dates: other,
+          // One that fails is only one date less to choose from
+          list: await searchDates(other).catch(() => null),
+        }))
+      )
+
+      return options.filter((option) => option.list)
+    },
+    getPrice: (hotel) => toNumber(hotel.pricePerNight),
   })
 
   return {
-    stay: { place: place.name, ...stay, guests, rooms, currency },
-    hotels,
+    stay: {
+      place: place.name,
+      checkIn: dates.start,
+      checkOut: dates.end,
+      guests,
+      rooms,
+      currency,
+    },
+    hotels: list,
+    asked: stay,
+    dates,
+    compared,
   }
 }

@@ -1,5 +1,6 @@
 import { MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { searchPlaces } from '../../api/places'
 
 const DestinationSearch = ({
   setSelectedDestination,
@@ -9,6 +10,7 @@ const DestinationSearch = ({
     selectedDestination?.properties.name ?? ''
   )
   const [suggestions, setSuggestions] = useState([])
+  const [error, setError] = useState('')
 
   const handleSelectDestination = (suggestion) => {
     setSelectedDestination(suggestion)
@@ -18,6 +20,7 @@ const DestinationSearch = ({
 
   const handleSearchChange = (text) => {
     setSearchText(text)
+    setError('')
 
     if (!text.trim()) {
       setSuggestions([])
@@ -38,19 +41,15 @@ const DestinationSearch = ({
 
     const fetchDestinations = async () => {
       try {
-        const response = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(searchText)}`,
-          { signal: controller.signal }
-        )
-
-        const data = await response.json()
+        const places = await searchPlaces(searchText, controller.signal)
 
         if (!controller.signal.aborted) {
-          setSuggestions(data.features ?? [])
+          setSuggestions(places)
         }
       } catch {
         if (!controller.signal.aborted) {
           setSuggestions([])
+          setError('The place search is not answering. Please try again later.')
         }
       }
     }
@@ -100,6 +99,12 @@ const DestinationSearch = ({
               onChange={(e) => handleSearchChange(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-indigo-400"
             />
+
+            {error && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                {error}
+              </p>
+            )}
 
             {/* Suggestions */}
             {suggestions.length > 0 && (

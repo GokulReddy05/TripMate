@@ -123,7 +123,12 @@ async function callKiwi(search) {
 
   if (error || !result || result.isError) throw new Error('search refused')
 
-  return (result.structuredContent?.itineraries ?? []).flatMap(toFlight)
+  const { itineraries, error: problem } = result.structuredContent ?? {}
+
+  // Too many quick searches look like zero flights, with an error beside them
+  if (problem) throw new Error(problem)
+
+  return (itineraries ?? []).flatMap(toFlight)
 }
 
 // Flights with a price for these dates

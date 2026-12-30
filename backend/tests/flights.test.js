@@ -84,16 +84,23 @@ const wish = (more) => ({
 })
 
 // The AI gives these answers in turn. null means that it is not answering.
-async function ask(answers, { flights = [], status = 200, asEvent } = {}) {
+async function ask(
+  answers,
+  { flights = [], flightsOn, error, status = 200, asEvent } = {}
+) {
   questions = []
   searches = []
   globalThis.fetch = async (url, options) => {
     const { hostname } = new URL(url)
 
     if (hostname === 'mcp.kiwi.com') {
-      searches.push(JSON.parse(options.body).params.arguments)
+      const search = JSON.parse(options.body).params.arguments
+      searches.push(search)
       const body = JSON.stringify({
-        result: { structuredContent: { itineraries: flights } },
+        result: { structuredContent: {
+            error,
+            itineraries: flightsOn?.[search.departureDate] ?? flights,
+          } },
       })
       return new Response(asEvent ? `event: message\ndata: ${body}\n\n` : body, {
         status,
@@ -251,6 +258,43 @@ test('flights and hotels are searched together', async () => {
   assert.equal(questions.length, 2)
   assert.match(questions[1], /No hotels were found/)
   assert.match(questions[1], /Etihad/)
+})
+
+test('the closest dates with flights are used when there are none', async () => {
+  const on = (date) => ({ ...leg, departureTime: `${date}T21:15:00` })
+  const { flights } = await ask([wish({ adults: 9 }), {}], {
+    // The first day of the range that is searched next
+    flightsOn: {
+      [`28/04/${year}`]: [
+        flight(300, {
+          outbound: on(`${year}-04-28`),
+          inbound: on(`${year}-05-03`),
+        }),
+        flight(500, {
+          outbound: on(`${year}-04-30`),
+          inbound: on(`${year}-05-02`),
+        }),
+      ],
+    },
+  })
+
+  // One more search, not one for every day
+  assert.equal(searches.length, 2)
+  assert.equal(searches[1].departureDateTo, `04/05/${year}`)
+  assert.equal(flights.search.departDate, `${year}-04-30`)
+  assert.equal(flights.search.returnDate, `${year}-05-02`)
+  assert.equal(flights.flights.length, 1)
+  assert.match(questions[1], /Nothing was found for the dates asked/)
+})
+
+test('a refused search is not the same as no flights', async () => {
+  const { flights } = await ask([wish({ isOneWay: true }), {}], {
+    error: 'Something went wrong.',
+  })
+
+  assert.equal(flights, null)
+  assert.match(questions[1], /not answering/)
+  assert.doesNotMatch(questions[1], /No flights were found/)
 })
 
 test('the AI hears why there are no flights', async () => {
