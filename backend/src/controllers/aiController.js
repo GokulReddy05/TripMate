@@ -26,10 +26,12 @@ export async function getMessages(req, res) {
 }
 
 export async function createMessage(req, res) {
-  const { messages, change } = await sendMessage(req.user.id, req.body.text)
+  const { messages, change, hotels } = await sendMessage(req.user.id, req.body)
 
-  // change is null, or { kind, before, trip } when the user asked for one
-  res.status(201).json({ messages, change })
+  // change is null, or { kind, before, trip } when the user asked for one.
+  // hotels is null, or { stay, hotels } after a search. They are not saved,
+  // because prices soon go out of date.
+  res.status(201).json({ messages, change, hotels })
 }
 
 export async function deleteMessages(req, res) {

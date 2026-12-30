@@ -34,4 +34,6 @@ export const itineraryRequestSchema = z.strictObject({
 
 export const messageSchema = z.strictObject({
   text: z.string().trim().min(1, 'Type a question.').max(1000),
+  // Only for guessing which currency the user pays in, e.g. Asia/Kolkata
+  timeZone: z.string().max(64).default(''),
 })

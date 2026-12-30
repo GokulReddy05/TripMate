@@ -9,6 +9,7 @@ import {
   getInstructions,
 } from './assistantPrompt.js'
 import { listMessages, saveMessages } from './chatService.js'
+import { findHotels } from './hotelService.js'
 import {
   applyRequest,
   hasRequest,
@@ -21,14 +22,18 @@ import { getTripWeather } from './weatherService.js'
 // How much of the chat the AI gets to see
 const MAX_SENT_MESSAGES = 12
 // One question can never take more steps than this, or use more AI calls than
-// three: the first, one after the weather and one after a refused change
-const MAX_STEPS = 8
+// four: the first, and one after the weather, hotels and a refused change
+const MAX_STEPS = 10
+// How many hotels the AI can choose from, and how many the user gets to see
+const MAX_SENT_HOTELS = 12
+const MAX_SHOWN_HOTELS = 6
 // Changing a trip takes more steps than the usual 5 seconds may allow
 const TRANSACTION = { timeout: 15_000 }
 
 const State = new StateSchema({
   // Set at the start
   userId: z.string(),
+  timeZone: z.string(),
   question: z.object({ text: z.string(), askedAt: z.date() }),
   trips: z.array(z.any()),
   // Short ids to real ones: { tripIds, activityIds }
@@ -40,6 +45,9 @@ const State = new StateSchema({
   answer: z.any(),
   model: z.string().optional(),
   hasWeather: z.boolean().default(false),
+  hasHotels: z.boolean().default(false),
+  // { stay, hotels }, when some were found
+  found: z.any(),
   // Why the last change was refused
   problem: z.string().default(''),
   result: z.any(),
@@ -54,7 +62,7 @@ function hear({ messages, answer }, text) {
   ]
 }
 
-async function think({ instructions, messages, question, problem }) {
+async function think({ instructions, messages, question, problem, found }) {
   try {
     const { data, model } = await askForData({
       instructions,
@@ -68,6 +76,13 @@ async function think({ instructions, messages, question, problem }) {
   } catch (error) {
     // After a refused change there is still something to tell the user
     if (problem && error instanceof HttpError) return { answer: null }
+
+    // Hotels are useful without the AI's opinion too
+    if (found && error instanceof HttpError) {
+      return {
+        answer: { reply: 'Here are hotels with a price for your dates.' },
+      }
+    }
 
     throw error
   }
@@ -98,15 +113,68 @@ async function checkWeather(state) {
   }
 }
 
+// The AI only chooses from what was really found, by short ids such as h1
+async function checkHotels(state) {
+  const { trips, ids, answer, timeZone } = state
+  const trip = trips.find(({ id }) => id === ids.tripIds.get(answer.tripId))
+  let found
+  let news
+
+  try {
+    found = await findHotels(answer.hotelSearch, { trip, timeZone })
+    const hotels = found.hotels.slice(0, MAX_SENT_HOTELS)
+
+    news =
+      hotels.length > 0
+        ? `Hotels with a price right now, ${JSON.stringify(found.stay)}: ${JSON.stringify(
+            // Links and photos are only for the user
+            hotels.map(({ image: _image, url: _url, ...hotel }, index) => ({
+              id: `h${index + 1}`,
+              ...hotel,
+            }))
+          )}. Put the ids of the 3 to 6 that fit best in "hotelIds", best first. The app shows them as cards with photo, price and link.`
+        : `No hotels were found for ${JSON.stringify(found.stay)}. Say so, and suggest what to change, such as the price or the dates.`
+  } catch (error) {
+    if (!(error instanceof HttpError)) throw error
+
+    news = `No hotels could be searched. ${error.message} Tell the user, or ask for what is missing. Don't name hotels as if they were available.`
+  }
+
+  return {
+    hasHotels: true,
+    found: found?.hotels.length > 0 ? found : null,
+    messages: hear(state, `${news} Now answer the user's question.`),
+  }
+}
+
+// What the user gets to see: the AI's choice, or else the best matches
+function chooseHotels({ found, answer }) {
+  if (!found) return null
+
+  const chosen = [...new Set(answer?.hotelIds ?? [])]
+    .map((id) => found.hotels[Number(String(id).slice(1)) - 1])
+    .filter(Boolean)
+
+  return {
+    stay: found.stay,
+    hotels: (chosen.length > 0 ? chosen : found.hotels).slice(
+      0,
+      MAX_SHOWN_HOTELS
+    ),
+  }
+}
+
 // Saves the chat, together with what the user asked to change
 async function save(state) {
   const { userId, question, trips, ids, answer, model, problem } = state
+  const hotels = chooseHotels(state)
   const saveReply = (tx, reply) =>
     saveMessages(tx, userId, { ...question, reply })
   const finish = async (reply, change = null) => ({
     result: {
       messages: await prisma.$transaction((tx) => saveReply(tx, reply)),
       change,
+      hotels,
     },
   })
   const giveUp = (reason) =>
@@ -173,7 +241,7 @@ async function save(state) {
         `${reply}\n\nSaved to ${change.trip.journeyName}:\n${list}`.trim()
       )
 
-      return { result: { messages, change } }
+      return { result: { messages, change, hotels } }
     }, TRANSACTION)
   } catch (error) {
     if (!(error instanceof HttpError)) throw error
@@ -182,20 +250,28 @@ async function save(state) {
   }
 }
 
-function afterThinking({ answer, ids, hasWeather }) {
-  const isWaiting =
+function afterThinking({ answer, ids, hasWeather, hasHotels }) {
+  if (answer?.hotelSearch?.wanted && !hasHotels) return 'checkHotels'
+
+  const needsWeather =
     answer?.checkWeather && !hasWeather && ids.tripIds.has(answer.tripId)
 
-  return isWaiting ? 'checkWeather' : 'save'
+  return needsWeather ? 'checkWeather' : 'save'
 }
 
 const assistant = new StateGraph(State)
   .addNode('think', think)
   .addNode('checkWeather', checkWeather)
+  .addNode('checkHotels', checkHotels)
   .addNode('save', save)
   .addEdge(START, 'think')
-  .addConditionalEdges('think', afterThinking, ['checkWeather', 'save'])
+  .addConditionalEdges('think', afterThinking, [
+    'checkWeather',
+    'checkHotels',
+    'save',
+  ])
   .addEdge('checkWeather', 'think')
+  .addEdge('checkHotels', 'think')
   .addConditionalEdges('save', ({ result }) => (result ? END : 'think'), [
     'think',
     END,
@@ -203,10 +279,10 @@ const assistant = new StateGraph(State)
   // No checkpointer: the chat itself is all that needs keeping
   .compile()
 
-// Nothing is saved when the AI doesn't answer. Returns the two new messages
-// and a change, or null: { kind, before, trip, noteIds }. The kind is 'updated',
+// Nothing is saved when the AI doesn't answer. Returns the two new messages,
+// the hotels that were found, { stay, hotels } or null, and a change, or null: { kind, before, trip, noteIds }. The kind is 'updated',
 // 'created', or 'delete' when the user still has to confirm it.
-export async function sendMessage(userId, text) {
+export async function sendMessage(userId, { text, timeZone }) {
   const askedAt = new Date()
   const [history, trips] = await Promise.all([
     listMessages(userId, MAX_SENT_MESSAGES),
@@ -220,6 +296,7 @@ export async function sendMessage(userId, text) {
   const { result } = await assistant.invoke(
     {
       userId,
+      timeZone,
       question: { text, askedAt },
       trips,
       ids,
