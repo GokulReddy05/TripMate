@@ -44,11 +44,10 @@ const UploadDialog = ({ type, trip, onAdded, onClose }) => {
     setError('')
 
     try {
-      const document = await uploadDocument({
+      const document = await uploadDocument(trip.id, {
         file,
         type: type.value,
         name,
-        tripId: type.isForEveryTrip ? null : trip.id,
         expiresOn,
       })
       onAdded(document)
@@ -71,9 +70,7 @@ const UploadDialog = ({ type, trip, onAdded, onClose }) => {
       </h2>
 
       <p className="mt-1 break-words text-sm text-slate-500">
-        {type.isForEveryTrip
-          ? 'You will see it with every trip.'
-          : `For ${trip.journeyName}.`}
+        Only for {trip.journeyName}.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">

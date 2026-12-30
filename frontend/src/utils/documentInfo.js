@@ -8,18 +8,14 @@ export function getExpiryNote({ type, expiresOn }, trip) {
     return { text: `Expired on ${formatDate(expiresOn)}`, tone: 'bad' }
   }
 
-  if (trip && expiresOn < trip.endDate) {
+  if (expiresOn < trip.endDate) {
     return {
       text: `Expires on ${formatDate(expiresOn)}, before your trip ends`,
       tone: 'bad',
     }
   }
 
-  if (
-    type === 'passport' &&
-    trip &&
-    expiresOn < addMonths(trip.endDate, 6)
-  ) {
+  if (type === 'passport' && expiresOn < addMonths(trip.endDate, 6)) {
     return {
       text: `Expires on ${formatDate(expiresOn)}. Many countries want six months left after your trip, so check the entry rules.`,
       tone: 'warning',

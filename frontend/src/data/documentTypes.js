@@ -12,17 +12,15 @@ export const documentTypes = [
   {
     value: 'passport',
     label: 'Passport',
-    hint: 'Saved once, for every trip',
+    hint: 'A copy for this trip',
     icon: BookUser,
-    isForEveryTrip: true,
     canExpire: true,
   },
   {
     value: 'visa',
     label: 'Visa',
-    hint: 'Saved once, for every trip',
+    hint: 'Your permission to enter',
     icon: Stamp,
-    isForEveryTrip: true,
     canExpire: true,
   },
   {

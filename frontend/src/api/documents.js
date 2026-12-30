@@ -1,28 +1,33 @@
 import { callApi } from './client'
 
-// Documents are { id, tripId, type, name, mimeType, sizeBytes, expiresOn }.
-// Passports and visas have no tripId, because they are for every trip.
-export async function fetchDocuments() {
-  return (await callApi('/documents')).documents
+// Documents are { id, tripId, type, name, mimeType, sizeBytes, expiresOn }
+export async function fetchDocuments(tripId) {
+  return (await callApi(`/trips/${tripId}/documents`)).documents
 }
 
 // Returns the saved document
-export async function uploadDocument({ file, type, name, tripId, expiresOn }) {
+export async function uploadDocument(tripId, { file, type, name, expiresOn }) {
   const form = new FormData()
   form.append('type', type)
   form.append('name', name)
-  if (tripId) form.append('tripId', tripId)
   if (expiresOn) form.append('expiresOn', expiresOn)
   form.append('file', file)
 
-  return (await callApi('/documents', { method: 'POST', body: form })).document
+  const data = await callApi(`/trips/${tripId}/documents`, {
+    method: 'POST',
+    body: form,
+  })
+
+  return data.document
 }
 
-export function removeDocument(documentId) {
-  return callApi(`/documents/${documentId}`, { method: 'DELETE' })
+export function removeDocument(tripId, documentId) {
+  return callApi(`/trips/${tripId}/documents/${documentId}`, {
+    method: 'DELETE',
+  })
 }
 
 // Opens the file for its owner only, through a link that lasts one minute
-export function getDocumentUrl(documentId) {
-  return `/api/documents/${documentId}/file`
+export function getDocumentUrl({ tripId, id }) {
+  return `/api/trips/${tripId}/documents/${id}/file`
 }

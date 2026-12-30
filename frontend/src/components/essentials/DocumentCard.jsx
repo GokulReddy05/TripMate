@@ -27,24 +27,20 @@ const DocumentCard = ({ type, documents, trip, onAdd, onDelete }) => {
           <p className="text-xs text-slate-500">{type.hint}</p>
         </div>
 
-        {(type.isForEveryTrip || trip) && (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label={`Add ${type.label}`}
-            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-indigo-500 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50"
-          >
-            <Plus size={16} />
-            Add
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add ${type.label}`}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-indigo-500 px-3 py-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50"
+        >
+          <Plus size={16} />
+          Add
+        </button>
       </div>
 
       {documents.length === 0 ? (
         <p className="flex flex-1 items-center justify-center py-8 text-center text-sm text-slate-500">
-          {type.isForEveryTrip || trip
-            ? 'Nothing added yet.'
-            : 'Plan a trip to add this.'}
+          Nothing added yet.
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-slate-100">
@@ -58,7 +54,7 @@ const DocumentCard = ({ type, documents, trip, onAdd, onDelete }) => {
               >
                 <div className="min-w-0">
                   <a
-                    href={getDocumentUrl(document.id)}
+                    href={getDocumentUrl(document)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-slate-800 hover:text-indigo-600"
