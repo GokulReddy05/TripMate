@@ -12,6 +12,7 @@ import Navbar from '../components/common/Navbar'
 import ActivityItem from '../components/trips/ActivityItem'
 import DeleteTripButton from '../components/trips/DeleteTripButton'
 import TripNotFound from '../components/trips/TripNotFound'
+import PhotoCredit from '../components/trips/PhotoCredit'
 import TripStatusBadge from '../components/trips/TripStatusBadge'
 import { useData } from '../context/useData'
 import { sortActivities } from '../utils/bookings'
@@ -57,11 +58,14 @@ const TripDetails = () => {
 
         {/* Trip summary */}
         <section className="mt-4 flex flex-col gap-6 rounded-3xl bg-white p-5 shadow-sm lg:flex-row">
-          <img
-            src={trip.cover || tripPreview}
-            alt=""
-            className="h-64 w-full rounded-2xl object-cover lg:w-md"
-          />
+          <div className="shrink-0 lg:w-md">
+            <img
+              src={trip.cover || tripPreview}
+              alt=""
+              className="h-64 w-full rounded-2xl object-cover"
+            />
+            <PhotoCredit cover={trip.cover} />
+          </div>
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-4">

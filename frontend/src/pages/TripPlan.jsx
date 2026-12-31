@@ -387,6 +387,7 @@ const TripPlanner = ({ initialTrip, suggestion }) => {
               />
 
               <CoverSelector
+                destination={selectedDestination}
                 cover={cover}
                 setCover={setCover}
               />
