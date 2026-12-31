@@ -63,6 +63,7 @@ The traveller and trips in these pictures are made up.
 | Files | Supabase Storage (private buckets) |
 | Login | JWT cookies, bcrypt, Google OAuth 2.0 with PKCE |
 | AI | [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) for the assistant, with Gemini and Groq (free models) and structured output checked with Zod |
+| Hosting | [Render](https://render.com), pages and API together |
 | Maps | Leaflet, OpenFreeMap (Natural Earth), OpenStreetMap |
 
 ## Getting started
@@ -111,6 +112,18 @@ npm run dev
 
 Then open the address shown in the terminal, usually http://localhost:5173. The frontend passes `/api` requests to the backend on port 4000.
 
+### Putting it online
+
+[render.yaml](render.yaml) runs the whole app as one free service on [Render](https://render.com): the backend sends the built pages and answers `/api` from the same address, so login cookies stay same-site.
+
+1. In Render, choose **New > Blueprint** and connect the repository.
+2. Fill in the settings it asks for, with the values from `backend/.env`. `DATA_KEY` must be the same one, or saved passport numbers can't be read.
+3. Run `npm run db:deploy` in `backend` before pushing code that changes the database. Every push to `main` then updates the app.
+
+A free service sleeps after 15 minutes without visitors, and the next visit takes about a minute.
+
+### Moving old trips
+
 Trips made in the browser before accounts existed can be moved to an account from the Trips page.
 
 ### Other commands
@@ -135,6 +148,7 @@ TripMate/
 │       ├── data/         Destinations and categories
 │       ├── pages/        One file per page
 │       └── utils/        Dates and trip logic
+├── render.yaml        Settings for putting it online
 ├── backend/           Express API
 │   ├── prisma/           Database schema and migrations
 │   ├── tests/
