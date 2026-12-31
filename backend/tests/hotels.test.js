@@ -230,12 +230,73 @@ test('another place and other dates can be searched', async () => {
   assert.equal(searches[0].country, 'CH')
 })
 
+const grindelwald = [
+  {
+    geometry: { coordinates: [8.04, 46.62] },
+    properties: { country: 'Switzerland' },
+  },
+]
+const noTrip = (more) => ({
+  ...wish({
+    place: 'Grindelwald',
+    checkIn: `${year}-05-01`,
+    checkOut: `${year}-05-03`,
+    ...more,
+  }),
+  tripId: '',
+})
+
+test('hotels for a trip are never outside its dates', async () => {
+  const hotels = [accommodation('Hotel One')]
+  const stayOf = async (search) => {
+    const res = await ask([wish(search), {}], { hotels })
+    const { checkIn, checkOut } = res.hotels.stay
+    return [checkIn, checkOut]
+  }
+  const trip = [`${year}-05-01`, `${year}-05-03`]
+
+  // Outside, partly outside, flexible, and one night inside
+  assert.deepEqual(
+    await stayOf({ checkIn: `${year}-06-10`, checkOut: `${year}-06-12` }),
+    trip
+  )
+  assert.match(questions[1], /not inside the trip/)
+  assert.deepEqual(
+    await stayOf({ checkIn: `${year}-04-29`, checkOut: `${year}-05-02` }),
+    [`${year}-05-01`, `${year}-05-02`]
+  )
+  assert.deepEqual(await stayOf({ guests: 10, nearbyDates: true }), trip)
+  assert.equal(searches.length, 1)
+  assert.deepEqual(await stayOf({ checkIn: `${year}-05-02` }), [
+    `${year}-05-02`,
+    `${year}-05-03`,
+  ])
+  assert.doesNotMatch(questions[1], /not inside the trip/)
+})
+
+test('a trip without a hotel for all nights is split in two', async () => {
+  const { hotels } = await ask([wish({ guests: 11 }), {}], {
+    hotelsOn: { [`${year}-05-02`]: [accommodation('Second night')] },
+  })
+
+  assert.deepEqual(
+    searches.map(({ arrival, departure }) => [arrival, departure]),
+    [
+      [`${year}-05-01`, `${year}-05-03`],
+      [`${year}-05-01`, `${year}-05-02`],
+      [`${year}-05-02`, `${year}-05-03`],
+    ]
+  )
+  assert.equal(hotels.stay.checkIn, `${year}-05-02`)
+})
+
 test('the closest dates with hotels are used when there are none', async () => {
-  const { hotels } = await ask([wish({ guests: 8 }), {}], {
+  const { hotels } = await ask([noTrip({ guests: 8 }), {}], {
     hotelsOn: {
       [`${year}-05-03`]: [accommodation('Two days later')],
       [`${year}-04-28`]: [accommodation('Three days earlier')],
     },
+    places: grindelwald,
   })
 
   assert.equal(searches.length, 7)
@@ -248,9 +309,10 @@ test('the closest dates with hotels are used when there are none', async () => {
 test('flexible users get the cheapest dates', async () => {
   const cheap = accommodation('Cheap')
   cheap.deals[0].price_per_night = '₹9,000'
-  const { hotels } = await ask([wish({ guests: 9, nearbyDates: true }), {}], {
+  const { hotels } = await ask([noTrip({ guests: 9, nearbyDates: true }), {}], {
     hotels: [accommodation('Usual')],
     hotelsOn: { [`${year}-04-30`]: [cheap] },
+    places: grindelwald,
   })
 
   assert.equal(hotels.stay.checkIn, `${year}-04-30`)

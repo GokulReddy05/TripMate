@@ -92,14 +92,27 @@ function wrongSearch(message) {
   return new HttpError(400, 'invalid_hotel_search', message)
 }
 
-function getStay({ checkIn, checkOut }, trip) {
-  const start = checkIn || trip?.startDate
+// The nights of a trip that aren't over yet, or null
+function getTripStay(trip) {
+  if (!trip) return null
+
+  const today = new Date().toISOString().slice(0, 10)
+  const checkIn = trip.startDate < today ? today : trip.startDate
+  // A trip of one day still needs one night
+  const nextDay = addDays(checkIn, 1)
+
+  return {
+    checkIn,
+    checkOut: trip.endDate > nextDay ? trip.endDate : nextDay,
+  }
+}
+
+// A hotel for a trip is never outside its dates
+function getStay({ checkIn, checkOut }, tripStay) {
+  const start = checkIn || tripStay?.checkIn
   if (!start) throw wrongSearch('The dates are missing.')
 
-  // A trip of one day still needs one night
-  const nextDay = addDays(start, 1)
-  let end = checkOut || (checkIn ? nextDay : trip.endDate)
-  if (!checkOut && end <= start) end = nextDay
+  const end = checkOut || (checkIn ? addDays(start, 1) : tripStay.checkOut)
 
   const nights = (Date.parse(end) - Date.parse(start)) / MS_PER_DAY
 
@@ -112,7 +125,34 @@ function getStay({ checkIn, checkOut }, trip) {
     throw wrongSearch(`A stay can have up to ${MAX_NIGHTS} nights.`)
   }
 
-  return { checkIn: start, checkOut: end }
+  if (!tripStay) return { checkIn: start, checkOut: end }
+
+  const inTrip = {
+    checkIn: start < tripStay.checkIn ? tripStay.checkIn : start,
+    checkOut: end > tripStay.checkOut ? tripStay.checkOut : end,
+  }
+
+  return inTrip.checkIn < inTrip.checkOut ? inTrip : tripStay
+}
+
+// Other dates for a stay. Those of a trip stay inside it, and when the whole
+// trip has nothing, two hotels can share it.
+function getOtherStays({ start, end }, tripStay, isEmpty) {
+  const others = getOtherDates({ start, end })
+  if (!tripStay) return others
+
+  const inTrip = others.filter(
+    (dates) => dates.start >= tripStay.checkIn && dates.end <= tripStay.checkOut
+  )
+  const nights = (Date.parse(end) - Date.parse(start)) / MS_PER_DAY
+  if (inTrip.length > 0 || !isEmpty || nights < 2) return inTrip
+
+  const middle = addDays(start, Math.ceil(nights / 2))
+
+  return [
+    { start, end: middle },
+    { start: middle, end },
+  ]
 }
 
 async function getPlace({ place, country }, trip) {
@@ -145,7 +185,8 @@ async function getPlace({ place, country }, trip) {
 // The stay can have other dates than asked for, see searchNearby.
 export async function findHotels(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
-  const stay = getStay(search, trip)
+  const tripStay = getTripStay(trip)
+  const stay = getStay(search, tripStay)
   const place = await getPlace(search, trip)
   const currency = search.currency ?? usual
   const guests = Math.min(
@@ -189,9 +230,9 @@ export async function findHotels(request, { trip, currency: usual }) {
     dates: { start: stay.checkIn, end: stay.checkOut },
     wantsNearby: search.nearbyDates,
     search: searchDates,
-    searchOthers: async (dates) => {
+    searchOthers: async (dates, isEmpty) => {
       const options = await Promise.all(
-        getOtherDates(dates).map(async (other) => ({
+        getOtherStays(dates, tripStay, isEmpty).map(async (other) => ({
           dates: other,
           // One that fails is only one date less to choose from
           list: await searchDates(other).catch(() => null),
@@ -213,7 +254,14 @@ export async function findHotels(request, { trip, currency: usual }) {
       currency,
     },
     hotels: list,
-    asked: stay,
+    // What the user or the AI wanted, also when that was outside the trip
+    asked: {
+      checkIn: search.checkIn || stay.checkIn,
+      checkOut: search.checkOut || stay.checkOut,
+    },
+    isMoved:
+      Boolean(search.checkIn && search.checkIn !== stay.checkIn) ||
+      Boolean(search.checkOut && search.checkOut !== stay.checkOut),
     dates,
     compared,
   }
