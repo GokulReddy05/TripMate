@@ -4,7 +4,7 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
-> **Status:** trips, itineraries, accounts and login are working, along with AI itineraries and an AI travel assistant. See the [system architecture](#system-architecture) and [database design](#database-design).
+> Plan by hand or with AI, search real hotels and flights, keep your documents with each trip, and see finished trips on a map. See the [system architecture](#system-architecture) and [database design](#database-design).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
 
@@ -34,11 +34,19 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 
 ## Screenshots
 
-| Explore | Trip planner |
-| --- | --- |
-| ![Explore page with destination cards](docs/screenshots/explore.jpg) | ![Trip planner with live preview](docs/screenshots/trip-planner.jpg) |
+The traveller and trips in these pictures are made up.
 
-![Itinerary page showing one day of a trip](docs/screenshots/itinerary.jpg)
+| AI assistant with live hotel prices | Memories on a map |
+| --- | --- |
+| ![AI assistant recommending hotels with photos and prices](docs/screenshots/assistant.jpg) | ![World map with completed trips](docs/screenshots/memories.jpg) |
+
+| Itinerary with weather and notes | Trip planner |
+| --- | --- |
+| ![Itinerary page showing one day of a trip](docs/screenshots/itinerary.jpg) | ![Trip planner with cover photos and live preview](docs/screenshots/trip-planner.jpg) |
+
+| Explore | Settings and security |
+| --- | --- |
+| ![Explore page with destination cards](docs/screenshots/explore.jpg) | ![Settings page with security and preferences](docs/screenshots/settings.jpg) |
 
 ## Tech stack
 
@@ -410,4 +418,4 @@ Built by [Gokul Reddy](https://github.com/GokulReddy05).
 
 ## Credits
 
-Destination photos are from [Unsplash](https://unsplash.com). Icons are from [Lucide](https://lucide.dev). Weather data is from [Open-Meteo](https://open-meteo.com).
+Destination photos are from [Unsplash](https://unsplash.com), and the cover photos to choose from are by the contributors of [Wikimedia Commons](https://commons.wikimedia.org). Icons are from [Lucide](https://lucide.dev). Weather data is from [Open-Meteo](https://open-meteo.com).
