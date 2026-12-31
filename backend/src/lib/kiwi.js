@@ -1,9 +1,14 @@
+import { setTimeout as wait } from 'node:timers/promises'
 import { z } from 'zod'
+import { env } from '../config/env.js'
 import { HttpError } from '../middleware/errors.js'
 
 // Kiwi.com's public server for AI tools. It needs no key.
 const API_URL = 'https://mcp.kiwi.com/'
 const TIMEOUT_MS = 20_000
+// It refuses many searches at random, but quickly, so those are tried again
+const MAX_TRIES = 6
+const PAUSE_MS = env.NODE_ENV === 'test' ? 5 : 1_200
 // Prices change, so answers are only kept for a short time
 const CACHE_MS = 10 * 60 * 1000
 const MAX_CACHED = 200
@@ -98,6 +103,8 @@ function toFlight(data) {
   ]
 }
 
+class RefusedError extends Error {}
+
 async function callKiwi(search) {
   const response = await fetch(API_URL, {
     method: 'POST',
@@ -125,10 +132,22 @@ async function callKiwi(search) {
 
   const { itineraries, error: problem } = result.structuredContent ?? {}
 
-  // Too many quick searches look like zero flights, with an error beside them
-  if (problem) throw new Error(problem)
+  // A refused search looks like zero flights, with an error beside them
+  if (problem) throw new RefusedError(problem)
 
   return (itineraries ?? []).flatMap(toFlight)
+}
+
+async function askUntilAnswered(search) {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      return await callKiwi(search)
+    } catch (error) {
+      if (!(error instanceof RefusedError) || tries === MAX_TRIES) throw error
+    }
+
+    await wait(PAUSE_MS)
+  }
 }
 
 // Flights with a price for these dates
@@ -141,7 +160,7 @@ export async function searchFlights(search) {
   let flights
 
   try {
-    flights = await callKiwi(search)
+    flights = await askUntilAnswered(search)
   } catch (error) {
     console.error('Kiwi.com failed:', error.message)
     throw new HttpError(
