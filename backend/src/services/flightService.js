@@ -163,6 +163,7 @@ function groupByDates(flights, { start, end }) {
 // Real flights for what the AI asked, with the trip filling in what is missing.
 // Nothing about the user is sent, only the airports, dates and these wishes.
 // The flights can be on other dates than asked for, see searchNearby.
+// isDown is true when the flight search didn't answer at all.
 export async function findFlights(request, { trip, currency: usual }) {
   const search = searchSchema.parse(request)
   const { fromAirport, toAirport, directOnly, maxTotalPrice } = search
@@ -191,8 +192,17 @@ export async function findFlights(request, { trip, currency: usual }) {
     ...(directOnly && { max_sector_stopovers: 0 }),
     ...(maxTotalPrice > 0 && { price_to: maxTotalPrice }),
   }
-  const { dates, list, compared } = await searchNearby({
-    dates: { start: asked.departDate, end: asked.returnDate },
+  const describe = ({ start, end }) => ({
+    fromAirport,
+    toAirport,
+    departDate: start,
+    returnDate: end,
+    adults,
+    currency,
+  })
+  const askedDates = { start: asked.departDate, end: asked.returnDate }
+  const { dates, list, compared, isDown } = await searchNearby({
+    dates: askedDates,
     wantsNearby: search.nearbyDates,
     prefersAsked: Boolean(trip),
     search: ({ start, end }) =>
@@ -218,20 +228,18 @@ export async function findFlights(request, { trip, currency: usual }) {
       return groupByDates(flights, { start, end })
     },
     getPrice: (flight) => flight.price,
+  }).catch((error) => {
+    if (error.code !== 'flights_failed') throw error
+
+    return { dates: askedDates, list: [], compared: null, isDown: true }
   })
 
   return {
-    search: {
-      fromAirport,
-      toAirport,
-      departDate: dates.start,
-      returnDate: dates.end,
-      adults,
-      currency,
-    },
+    search: describe(dates),
     flights: list,
     asked,
     dates,
     compared,
+    isDown: Boolean(isDown),
   }
 }

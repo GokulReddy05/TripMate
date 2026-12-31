@@ -91,7 +91,8 @@ export async function fetchMessages() {
 // `change` has its kind ('updated', 'created', or 'delete' when the user still
 // has to confirm it), the trip, how an updated trip was before, and the ids of
 // new notes. After a search, `hotels` is { stay, hotels } and `flights` is
-// { search, flights }. Otherwise they are null.
+// { search, flights }, without any flights when that search is not answering.
+// Otherwise they are null.
 export async function sendMessage(text) {
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
   const data = await callApi('/ai/messages', {

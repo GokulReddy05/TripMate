@@ -33,7 +33,7 @@ export async function createMessage(req, res) {
 
   // change is null, or { kind, before, trip } when the user asked for one.
   // hotels is null, or { stay, hotels } after a search, and flights is null, or
-  // { search, flights }. They are not saved, because prices soon go out of date.
+  // { search, flights }, where no flights means that the search is down. They are not saved, because prices soon go out of date.
   res.status(201).json({ messages, change, hotels, flights })
 }
 

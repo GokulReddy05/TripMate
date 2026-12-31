@@ -96,9 +96,13 @@ async function think(state) {
         (found) => found?.compared
       )
 
+      const isEmpty = !state.foundHotels && state.foundFlights?.isDown
+
       return {
         answer: {
-          reply: isOtherDates
+          reply: isEmpty
+            ? 'The flight search is not answering right now. You can look on Google Flights with the button below.'
+            : isOtherDates
             ? 'Here is what I found. I also looked at the days around yours, so check the dates shown above each list.'
             : 'Here is what I found for your dates.',
         },
@@ -188,8 +192,9 @@ async function checkFlights(state) {
     )
     const flights = found.flights.slice(0, MAX_SENT)
 
-    news =
-      flights.length > 0
+    news = found.isDown
+      ? 'The flight search with prices is not answering right now. The app shows a button below your answer that opens Google Flights with these airports and dates. Say both in one or two sentences. Don\'t name flights or prices as if they were available.'
+      : flights.length > 0
         ? `Flights with a price right now, ${JSON.stringify(found.search)}. Prices are for all passengers together, times are local: ${JSON.stringify(
             flights.map(({ url: _url, ...flight }, index) => ({
               id: `f${index + 1}`,
@@ -205,7 +210,8 @@ async function checkFlights(state) {
 
   return {
     hasFlights: true,
-    foundFlights: found?.flights.length > 0 ? found : null,
+    // Without an answer, the user still gets a link for these dates
+    foundFlights: found?.flights.length > 0 || found?.isDown ? found : null,
     messages: hear(state, `${news} Now answer the user's question.`),
   }
 }
@@ -221,7 +227,7 @@ function choose(list, chosenIds) {
 
 function getFound({ foundHotels, foundFlights, answer }) {
   // No ids at all means that the flights go to another place than was meant
-  const areWrong = answer?.flightIds?.length === 0
+  const areWrong = answer?.flightIds?.length === 0 && !foundFlights?.isDown
 
   return {
     hotels: foundHotels

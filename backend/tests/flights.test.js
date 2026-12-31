@@ -86,7 +86,7 @@ const wish = (more) => ({
 // The AI gives these answers in turn. null means that it is not answering.
 async function ask(
   answers,
-  { flights = [], flightsOn, error, status = 200, asEvent } = {}
+  { flights = [], flightsOn, error, refusals = Infinity, status = 200, asEvent } = {}
 ) {
   questions = []
   searches = []
@@ -98,7 +98,7 @@ async function ask(
       searches.push(search)
       const body = JSON.stringify({
         result: { structuredContent: {
-            error,
+            ...(searches.length <= refusals && { error }),
             itineraries: flightsOn?.[search.departureDate] ?? flights,
           } },
       })
@@ -320,9 +320,23 @@ test('a refused search is not the same as no flights', async () => {
     error: 'Something went wrong.',
   })
 
-  assert.equal(flights, null)
+  // The user gets a link for these dates instead
+  assert.deepEqual(flights.flights, [])
+  assert.equal(flights.search.departDate, `${year}-05-01`)
+  assert.equal(searches.length, 6)
   assert.match(questions[1], /not answering/)
   assert.doesNotMatch(questions[1], /No flights were found/)
+})
+
+test('a refused search is tried again', async () => {
+  const { flights } = await ask([wish({ adults: 9, directOnly: true }), {}], {
+    error: 'Something went wrong.',
+    refusals: 2,
+    flights: [flight(100)],
+  })
+
+  assert.equal(searches.length, 3)
+  assert.equal(flights.flights.length, 1)
 })
 
 test('the AI hears why there are no flights', async () => {
@@ -331,7 +345,8 @@ test('the AI hears why there are no flights', async () => {
   assert.match(questions[1], /No flights were found/)
 
   const down = await ask([wish({ adults: 6 }), {}], { status: 500 })
-  assert.equal(down.flights, null)
+  assert.deepEqual(down.flights.flights, [])
+  assert.equal(searches.length, 1)
   assert.match(questions[1], /not answering/)
 
   for (const [wrong, reason] of [
