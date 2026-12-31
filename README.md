@@ -45,7 +45,8 @@ TripMate is a travel planner that brings your itinerary, trip countdown, travel 
 | Area | Technology |
 | --- | --- |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
-| Destination search | Photon (OpenStreetMap data) |
+| Destination search | Photon (OpenStreetMap data), with Open-Meteo as a backup |
+| Trip covers | Wikipedia and Wikivoyage photos from Wikimedia Commons |
 | Hotels | [trivago MCP](https://mcp.trivago.com/docs) (public, for personal and non-commercial use) |
 | Flights | [Kiwi.com MCP](https://mcp.kiwi.com) (public, no key) |
 | Weather | [Open-Meteo](https://open-meteo.com) (free for non-commercial use) |
