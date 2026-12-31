@@ -163,15 +163,16 @@ export async function findFlights(request, { trip, currency: usual }) {
     // One search for all days, because Kiwi.com refuses many quick ones
     searchOthers: async ({ start, end }) => {
       const today = new Date().toISOString().slice(0, 10)
-      const first = addDays(start, -NEARBY_DAYS)
+      const notBefore = (date, earliest) => (date < earliest ? earliest : date)
+      const first = notBefore(addDays(start, -NEARBY_DAYS), today)
       const flights = await searchFlights({
         ...wishes,
         sort: sortings.cheapest,
-        departureDate: toKiwiDate(first < today ? today : first),
+        departureDate: toKiwiDate(first),
         departureDateTo: toKiwiDate(addDays(start, NEARBY_DAYS)),
         ...(end && {
-          returnDate: toKiwiDate(end),
-          returnDateFlexDays: NEARBY_DAYS,
+          returnDate: toKiwiDate(notBefore(addDays(end, -NEARBY_DAYS), first)),
+          returnDateTo: toKiwiDate(addDays(end, NEARBY_DAYS)),
         }),
       })
 

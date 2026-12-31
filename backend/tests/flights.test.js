@@ -281,6 +281,8 @@ test('the closest dates with flights are used when there are none', async () => 
   // One more search, not one for every day
   assert.equal(searches.length, 2)
   assert.equal(searches[1].departureDateTo, `04/05/${year}`)
+  assert.equal(searches[1].returnDate, `30/04/${year}`)
+  assert.equal(searches[1].returnDateTo, `06/05/${year}`)
   assert.equal(flights.search.departDate, `${year}-04-30`)
   assert.equal(flights.search.returnDate, `${year}-05-02`)
   assert.equal(flights.flights.length, 1)
