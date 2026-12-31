@@ -4,6 +4,8 @@
 
 TripMate is a travel planner that brings your itinerary, trip countdown, travel documents and memories together in one place.
 
+**Try it:** https://tripmate-es1b.onrender.com (free hosting, so the first visit can take a minute)
+
 > Plan by hand or with AI, search real hotels and flights, keep your documents with each trip, and see finished trips on a map. See the [system architecture](#system-architecture) and [database design](#database-design).
 
 ![TripMate home page with trip countdown](docs/screenshots/home.jpg)
