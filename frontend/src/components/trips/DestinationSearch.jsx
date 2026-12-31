@@ -112,7 +112,7 @@ const DestinationSearch = ({
 
                 {suggestions.map((suggestion, index) => (
                   <div
-                    key={suggestion.properties.osm_id || index}
+                    key={`${suggestion.properties.osm_id}-${index}`}
                     onClick={() => handleSelectDestination(suggestion)}
                     className="flex cursor-pointer items-start gap-3 px-4 py-3 transition hover:bg-slate-50"
                   >
