@@ -1,12 +1,13 @@
 import cookieParser from 'cookie-parser'
 import express from 'express'
-import helmet from 'helmet'
-import { env } from './config/env.js'
+import { env, isProduction } from './config/env.js'
 import { prisma } from './lib/prisma.js'
 import { checkOrigin } from './middleware/checkOrigin.js'
 import { handleErrors, notFound } from './middleware/errors.js'
+import { servePages } from './middleware/pages.js'
 import { apiLimiter } from './middleware/rateLimits.js'
 import { requestLog } from './middleware/requestLog.js'
+import { securityHeaders } from './middleware/securityHeaders.js'
 import { aiRoutes } from './routes/aiRoutes.js'
 import { authRoutes } from './routes/authRoutes.js'
 import { documentRoutes } from './routes/documentRoutes.js'
@@ -19,10 +20,10 @@ import { tripRoutes } from './routes/tripRoutes.js'
 export const app = express()
 
 app.set('trust proxy', env.TRUST_PROXY)
-app.use(helmet())
+app.use(securityHeaders)
 
 if (env.NODE_ENV !== 'test') {
-  app.use(requestLog)
+  app.use('/api', requestLog)
 }
 
 app.use('/api', apiLimiter, checkOrigin)
@@ -37,6 +38,11 @@ app.use('/api/trips', tripRoutes)
 app.use('/api/documents', documentRoutes)
 app.use('/api/memories', memoryRoutes)
 app.use('/api/ai', aiRoutes)
+
+// Online, the pages and the API share this server and one address
+if (isProduction) {
+  app.use(servePages())
+}
 
 app.use(notFound)
 app.use(handleErrors)

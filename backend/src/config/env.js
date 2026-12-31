@@ -12,10 +12,14 @@ if (existsSync(envFile)) {
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
-  // Addresses the app is opened from, separated by commas
+  // Addresses the app is opened from, separated by commas. Render sets its own
+  // address for the app in RENDER_EXTERNAL_URL.
   APP_ORIGINS: z
     .string()
-    .default('http://localhost:5173,http://localhost:5174')
+    .default(
+      process.env.RENDER_EXTERNAL_URL ??
+        'http://localhost:5173,http://localhost:5174'
+    )
     .transform((value) => value.split(',').map((origin) => origin.trim())),
   // Number of proxies in front of the server, needed for correct client IPs
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
@@ -43,7 +47,7 @@ const result = schema.safeParse(process.env)
 if (!result.success) {
   // Names only, so a bad value never reaches the logs
   const names = result.error.issues.map((issue) => issue.path.join('.'))
-  throw new Error(`Missing or invalid settings in backend/.env: ${names.join(', ')}`)
+  throw new Error(`Missing or invalid settings: ${names.join(', ')}`)
 }
 
 export const env = result.data
