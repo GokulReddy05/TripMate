@@ -26,9 +26,10 @@ services:
         value: '22'
       - key: NODE_ENV
         value: production
-      # Render's own proxies in front of the app, for correct visitor addresses
+      # Cloudflare and Render's own proxies in front of the app. Too low and
+      # visitors share their limits, too high and they could fake an address.
       - key: TRUST_PROXY
-        value: '2'
+        value: '3'
       - key: JWT_SECRET
         generateValue: true
       # Render asks for these. They are the same as in backend/.env.
