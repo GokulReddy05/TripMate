@@ -136,9 +136,9 @@ function drawJourney(layer, from, to) {
   }).addTo(layer)
 }
 
-// Room for the search on top and the trips below
+// Room for the search on top, the buttons on the left and the trips below
 const getPadding = (map) => ({
-  paddingTopLeft: [80, 150],
+  paddingTopLeft: [map.getSize().x > 800 ? 190 : 80, 150],
   paddingBottomRight: [70, Math.min(230, map.getSize().y / 3)],
 })
 
