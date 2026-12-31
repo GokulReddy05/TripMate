@@ -158,7 +158,11 @@ async function checkHotels(state) {
               id: `h${index + 1}`,
               ...hotel,
             }))
-          )}. Put the ids of the 3 to 6 that fit best in "hotelIds", best first. The app shows them as cards with photo, price and link.${describeCompared(found, found.asked, 'hotels')}`
+          )}. Put the ids of the 3 to 6 that fit best in "hotelIds", best first. The app shows them as cards with photo, price and link.${describeCompared(found, found.asked, 'hotels')}${
+            found.isMoved
+              ? ` The dates ${JSON.stringify(found.asked)} are not inside the trip, so the app searched inside it. Tell the user, and that they can ask for a stay outside the trip.`
+              : ''
+          }`
         : `${describeNothing('hotels', found.stay, found)} Say so, and suggest what to change, such as the price or the place.`
   } catch (error) {
     if (!(error instanceof HttpError)) throw error
