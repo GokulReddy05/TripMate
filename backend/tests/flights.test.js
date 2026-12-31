@@ -272,7 +272,7 @@ test('the closest dates with flights are used when there are none', async () => 
         }),
         flight(500, {
           outbound: on(`${year}-04-30`),
-          inbound: on(`${year}-05-02`),
+          inbound: on(`${year}-05-03`),
         }),
       ],
     },
@@ -280,13 +280,39 @@ test('the closest dates with flights are used when there are none', async () => 
 
   // One more search, not one for every day
   assert.equal(searches.length, 2)
-  assert.equal(searches[1].departureDateTo, `04/05/${year}`)
-  assert.equal(searches[1].returnDate, `30/04/${year}`)
+  // The trip is always covered: never there later, and never back earlier
+  assert.equal(searches[1].departureDateTo, `01/05/${year}`)
+  assert.equal(searches[1].returnDate, `03/05/${year}`)
   assert.equal(searches[1].returnDateTo, `06/05/${year}`)
   assert.equal(flights.search.departDate, `${year}-04-30`)
-  assert.equal(flights.search.returnDate, `${year}-05-02`)
+  assert.equal(flights.search.returnDate, `${year}-05-03`)
   assert.equal(flights.flights.length, 1)
   assert.match(questions[1], /Nothing was found for the dates asked/)
+})
+
+test('flights for a trip keep its dates', async () => {
+  const datesOf = async (search) => {
+    const res = await ask([wish(search), {}], { flights: [flight(500)] })
+    return [res.flights.search.departDate, res.flights.search.returnDate]
+  }
+  const trip = [`${year}-05-01`, `${year}-05-03`]
+
+  // Also when the AI asks to come back earlier or go later, or to compare
+  assert.deepEqual(await datesOf({ returnDate: `${year}-05-02` }), trip)
+  assert.deepEqual(
+    await datesOf({
+      departDate: `${year}-05-02`,
+      returnDate: `${year}-05-03`,
+    }),
+    trip
+  )
+  assert.deepEqual(await datesOf({ nearbyDates: true, adults: 2 }), trip)
+
+  // Only the flight home
+  assert.deepEqual(await datesOf({ departDate: `${year}-05-03` }), [
+    `${year}-05-03`,
+    null,
+  ])
 })
 
 test('a refused search is not the same as no flights', async () => {
@@ -310,7 +336,6 @@ test('the AI hears why there are no flights', async () => {
 
   for (const [wrong, reason] of [
     [{ departDate: '2020-01-01' }, /in the past/],
-    [{ returnDate: `${year}-04-01` }, /after the departure/],
     [{ toAirport: 'Goa city' }, /arrival airport needs a code/],
     [{ fromAirport: '' }, /departure airport needs a code/],
   ]) {
@@ -318,6 +343,13 @@ test('the AI hears why there are no flights', async () => {
     assert.match(questions[1], reason)
     assert.equal(searches.length, 0)
   }
+
+  const backwards = {
+    departDate: `${year}-05-01`,
+    returnDate: `${year}-04-01`,
+  }
+  await ask([{ ...wish(backwards), tripId: '' }, {}])
+  assert.match(questions[1], /after the departure/)
 })
 
 test('found flights are shown even when the AI stops answering', async () => {

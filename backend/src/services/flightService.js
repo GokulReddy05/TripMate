@@ -77,13 +77,20 @@ function wrongSearch(message) {
 const toKiwiDate = (date) => date.split('-').reverse().join('/')
 
 function getDates({ departDate, returnDate, isOneWay }, trip) {
-  const depart = departDate || trip?.startDate
+  let depart = departDate || trip?.startDate
   if (!depart) throw wrongSearch('The date of departure is missing.')
 
-  // With its own departure date, a search doesn't take the return from the trip
-  const back = isOneWay
+  // Leaving later than the trip's start is a flight during it, or home
+  const isLater = Boolean(departDate && departDate > trip?.startDate)
+  let back = isOneWay
     ? null
-    : returnDate || (departDate ? null : trip?.endDate) || null
+    : returnDate || (isLater ? null : trip?.endDate) || null
+
+  // Flights there and back must cover the whole trip
+  if (trip && back) {
+    if (depart > trip.startDate) depart = trip.startDate
+    if (back < trip.endDate) back = trip.endDate
+  }
 
   // Yesterday in UTC can still be today where the user is
   const yesterday = new Date(Date.now() - MS_PER_DAY).toISOString().slice(0, 10)
@@ -94,6 +101,39 @@ function getDates({ departDate, returnDate, isOneWay }, trip) {
   }
 
   return { departDate: depart, returnDate: back }
+}
+
+// The first and last day of each flight when other dates are searched. For a
+// trip, nobody arrives after it starts or leaves before it ends.
+function getRanges({ start, end }, trip) {
+  const today = new Date().toISOString().slice(0, 10)
+  const range = {
+    from: addDays(start, -NEARBY_DAYS),
+    to: addDays(start, NEARBY_DAYS),
+  }
+
+  if (trip && start <= trip.startDate) {
+    range.to = start
+  } else if (trip && start >= trip.endDate) {
+    range.from = start
+  } else if (trip) {
+    // A flight in the middle of a trip stays inside it
+    if (range.from < trip.startDate) range.from = trip.startDate
+    if (range.to > trip.endDate) range.to = trip.endDate
+  }
+  if (range.from < today) range.from = today
+
+  if (!end) return { going: range, back: null }
+
+  const earliest = trip ? end : addDays(end, -NEARBY_DAYS)
+
+  return {
+    going: range,
+    back: {
+      from: earliest < range.from ? range.from : earliest,
+      to: addDays(end, NEARBY_DAYS),
+    },
+  }
 }
 
 // The dates of a list with flights on different days, closest first
@@ -154,6 +194,7 @@ export async function findFlights(request, { trip, currency: usual }) {
   const { dates, list, compared } = await searchNearby({
     dates: { start: asked.departDate, end: asked.returnDate },
     wantsNearby: search.nearbyDates,
+    prefersAsked: Boolean(trip),
     search: ({ start, end }) =>
       searchFlights({
         ...wishes,
@@ -162,17 +203,15 @@ export async function findFlights(request, { trip, currency: usual }) {
       }),
     // One search for all days, because Kiwi.com refuses many quick ones
     searchOthers: async ({ start, end }) => {
-      const today = new Date().toISOString().slice(0, 10)
-      const notBefore = (date, earliest) => (date < earliest ? earliest : date)
-      const first = notBefore(addDays(start, -NEARBY_DAYS), today)
+      const { going, back } = getRanges({ start, end }, trip)
       const flights = await searchFlights({
         ...wishes,
         sort: sortings.cheapest,
-        departureDate: toKiwiDate(first),
-        departureDateTo: toKiwiDate(addDays(start, NEARBY_DAYS)),
-        ...(end && {
-          returnDate: toKiwiDate(notBefore(addDays(end, -NEARBY_DAYS), first)),
-          returnDateTo: toKiwiDate(addDays(end, NEARBY_DAYS)),
+        departureDate: toKiwiDate(going.from),
+        departureDateTo: toKiwiDate(going.to),
+        ...(back && {
+          returnDate: toKiwiDate(back.from),
+          returnDateTo: toKiwiDate(back.to),
         }),
       })
 
