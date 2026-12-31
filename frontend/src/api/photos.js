@@ -48,7 +48,10 @@ async function findMainPhoto(text) {
     pithumbsize: String(WIDTH),
   })
 
-  return pages.flatMap(({ thumbnail }) => toCover(thumbnail?.source))
+  // Some articles start with a map, which is never a JPEG
+  return pages
+    .flatMap(({ thumbnail }) => toCover(thumbnail?.source))
+    .filter((cover) => /\.jpe?g$/i.test(cover) && !DULL.test(cover))
 }
 
 // The photos of the Wikivoyage travel guide
